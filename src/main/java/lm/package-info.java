@@ -16,6 +16,9 @@
 ///   `configuration`.
 /// - `configuration` and `logging` are infrastructure: callable from every
 ///   BC, calling none.
+/// - `decision` may call `backend`, `tokenization`, `catalog`, `inspection`,
+///   and `configuration`; never `generation`, `prompting`, or `sampling`.
+///   `http` may call `decision` to serve it.
 ///
 /// ## System invariants
 ///
@@ -41,6 +44,25 @@
 ///   Owned by `tools`.
 /// - Models directory — the one configured folder (`models.directory`)
 ///   model file names resolve against. Owned by `catalog`.
+/// - Decider — a Strands Decider model: a decoder GGUF plus its readout,
+///   answering questions instead of generating text. Loaded by `decision`.
+/// - Readout — the decider's answer map, one row per answer code, applied
+///   to the encoded state in place of a language-model head. The companion
+///   file of a decider's decoder.
+/// - State — the text a decision is asked about. Owned by `decision`.
+/// - Question — one typed ask about a state: noul (yes or no), choice (one
+///   of named options), or score (one level of an ordered rubric).
+/// - Answer — a question's chosen value with its confidence between 0 and 1.
+///
+/// ## Decisions
+///
+/// - D1 — A process loads one model: a decider or a generator, never both.
+///   _(why: one native context, one request queue, one `model` setting;
+///   rejected: a second model setting loading a decider beside a generator)_
+/// - D2 — A model family may bind to a readout instead of a chat template.
+///   _(why: a decider has no chat template, and a parallel registry would
+///   split family resolution; rejected: a second family registry for
+///   deciders)_
 ///
 /// ## Stack
 ///
