@@ -33,6 +33,8 @@ FUNCTIONS=(
   llama_batch_init llama_batch_free llama_batch_get_one
   llama_decode
   llama_get_logits llama_get_logits_ith
+  llama_set_embeddings llama_set_causal_attn
+  llama_get_embeddings_ith llama_get_embeddings_seq
   llama_sampler_chain_default_params llama_sampler_chain_init
   llama_sampler_chain_add llama_sampler_free
   llama_sampler_init_temp llama_sampler_init_top_k llama_sampler_init_top_p

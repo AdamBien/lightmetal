@@ -3138,5 +3138,246 @@ public class llama_h extends llama_h$shared {
            throw new AssertionError("should not reach here", ex$);
         }
     }
-}
 
+    private static class llama_set_embeddings {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.ofVoid(
+            llama_h.C_POINTER,
+            llama_h.C_BOOL
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("llama_set_embeddings");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * void llama_set_embeddings(struct llama_context *ctx, bool value)
+     * }
+     */
+    public static FunctionDescriptor llama_set_embeddings$descriptor() {
+        return llama_set_embeddings.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * void llama_set_embeddings(struct llama_context *ctx, bool value)
+     * }
+     */
+    public static MethodHandle llama_set_embeddings$handle() {
+        return llama_set_embeddings.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * void llama_set_embeddings(struct llama_context *ctx, bool value)
+     * }
+     */
+    public static MemorySegment llama_set_embeddings$address() {
+        return llama_set_embeddings.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * void llama_set_embeddings(struct llama_context *ctx, bool value)
+     * }
+     */
+    public static void llama_set_embeddings(MemorySegment ctx, boolean value) {
+        var mh$ = llama_set_embeddings.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("llama_set_embeddings", ctx, value);
+            }
+            mh$.invokeExact(ctx, value);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class llama_set_causal_attn {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.ofVoid(
+            llama_h.C_POINTER,
+            llama_h.C_BOOL
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("llama_set_causal_attn");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * void llama_set_causal_attn(struct llama_context *ctx, bool value)
+     * }
+     */
+    public static FunctionDescriptor llama_set_causal_attn$descriptor() {
+        return llama_set_causal_attn.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * void llama_set_causal_attn(struct llama_context *ctx, bool value)
+     * }
+     */
+    public static MethodHandle llama_set_causal_attn$handle() {
+        return llama_set_causal_attn.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * void llama_set_causal_attn(struct llama_context *ctx, bool value)
+     * }
+     */
+    public static MemorySegment llama_set_causal_attn$address() {
+        return llama_set_causal_attn.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * void llama_set_causal_attn(struct llama_context *ctx, bool value)
+     * }
+     */
+    public static void llama_set_causal_attn(MemorySegment ctx, boolean value) {
+        var mh$ = llama_set_causal_attn.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("llama_set_causal_attn", ctx, value);
+            }
+            mh$.invokeExact(ctx, value);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class llama_get_embeddings_ith {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            llama_h.C_POINTER,
+            llama_h.C_POINTER,
+            llama_h.C_INT
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("llama_get_embeddings_ith");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * float *llama_get_embeddings_ith(struct llama_context *ctx, int32_t i)
+     * }
+     */
+    public static FunctionDescriptor llama_get_embeddings_ith$descriptor() {
+        return llama_get_embeddings_ith.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * float *llama_get_embeddings_ith(struct llama_context *ctx, int32_t i)
+     * }
+     */
+    public static MethodHandle llama_get_embeddings_ith$handle() {
+        return llama_get_embeddings_ith.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * float *llama_get_embeddings_ith(struct llama_context *ctx, int32_t i)
+     * }
+     */
+    public static MemorySegment llama_get_embeddings_ith$address() {
+        return llama_get_embeddings_ith.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * float *llama_get_embeddings_ith(struct llama_context *ctx, int32_t i)
+     * }
+     */
+    public static MemorySegment llama_get_embeddings_ith(MemorySegment ctx, int i) {
+        var mh$ = llama_get_embeddings_ith.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("llama_get_embeddings_ith", ctx, i);
+            }
+            return (MemorySegment)mh$.invokeExact(ctx, i);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class llama_get_embeddings_seq {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            llama_h.C_POINTER,
+            llama_h.C_POINTER,
+            llama_h.C_INT
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("llama_get_embeddings_seq");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * float *llama_get_embeddings_seq(struct llama_context *ctx, llama_seq_id seq_id)
+     * }
+     */
+    public static FunctionDescriptor llama_get_embeddings_seq$descriptor() {
+        return llama_get_embeddings_seq.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * float *llama_get_embeddings_seq(struct llama_context *ctx, llama_seq_id seq_id)
+     * }
+     */
+    public static MethodHandle llama_get_embeddings_seq$handle() {
+        return llama_get_embeddings_seq.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * float *llama_get_embeddings_seq(struct llama_context *ctx, llama_seq_id seq_id)
+     * }
+     */
+    public static MemorySegment llama_get_embeddings_seq$address() {
+        return llama_get_embeddings_seq.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * float *llama_get_embeddings_seq(struct llama_context *ctx, llama_seq_id seq_id)
+     * }
+     */
+    public static MemorySegment llama_get_embeddings_seq(MemorySegment ctx, int i) {
+        var mh$ = llama_get_embeddings_seq.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("llama_get_embeddings_seq", ctx, i);
+            }
+            return (MemorySegment)mh$.invokeExact(ctx, i);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+}
