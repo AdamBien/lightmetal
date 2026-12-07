@@ -51,6 +51,15 @@ public final class Context implements AutoCloseable {
         return tokenizer.detokenize(tokens, false);
     }
 
+    // plain text: no BOS, and a special token spelled out in the text stays text
+    public int[] tokenizePlain(String text) {
+        return tokenizer.tokenize(text, false, false);
+    }
+
+    public String piece(int token) {
+        return tokenizer.tokenToPiece(token, true);
+    }
+
     public Stream<Token> generate(int[] promptTokens, GenerationConfig cfg) {
         decodePrompt(promptTokens);
         return tokenStream(cfg);
@@ -58,6 +67,58 @@ public final class Context implements AutoCloseable {
 
     public void resetKvCache() {
         llama_memory_clear(llama_get_memory(ctx), true);
+    }
+
+    public int contextLength() {
+        return llama_n_ctx(ctx);
+    }
+
+    public int batchSize() {
+        return batchSize;
+    }
+
+    public int hiddenSize() {
+        return llama_model_n_embd(model.handle);
+    }
+
+    // Encode tokens appended to the current sequence and return the final hidden state
+    // (after the output norm, before any head) of the last token — the input a decider's
+    // readout consumes. No sampler, no logits read. Bidirectional attention lets every
+    // token of this call see every other; llama.cpp then requires the whole call to fit
+    // one micro-batch, which is guarded here because the native side would abort instead.
+    public float[] encode(int[] tokens, boolean bidirectional) {
+        if (tokens.length == 0) {
+            throw new IllegalArgumentException("encode: no tokens");
+        }
+        if (bidirectional && tokens.length > batchSize) {
+            throw new IllegalStateException("encode: bidirectional attention needs all " + tokens.length
+                    + " tokens in one batch, n_batch=" + batchSize);
+        }
+        llama_set_embeddings(ctx, true);
+        llama_set_causal_attn(ctx, !bidirectional);
+        try {
+            decodePrompt(tokens);
+            var embd = llama_get_embeddings_ith(ctx, LAST_LOGITS_IDX);
+            if (MemorySegment.NULL.equals(embd)) {
+                throw new IllegalStateException("encode: no hidden state for the last token");
+            }
+            var n = hiddenSize();
+            var out = new float[n];
+            MemorySegment.copy(embd.reinterpret((long) n * ValueLayout.JAVA_FLOAT.byteSize()),
+                    ValueLayout.JAVA_FLOAT, 0, out, 0, n);
+            return out;
+        } finally {
+            llama_set_causal_attn(ctx, true);
+            llama_set_embeddings(ctx, false);
+        }
+    }
+
+    // Drop every token from position `keep` onwards, so the next encode continues after
+    // the kept prefix — how one encoded state serves several questions.
+    public void truncate(int keep) {
+        if (!llama_memory_seq_rm(llama_get_memory(ctx), 0, keep, -1)) {
+            throw new IllegalStateException("truncate: cannot drop tokens from position " + keep);
+        }
     }
 
     @Override

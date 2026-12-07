@@ -5,6 +5,7 @@ import static lm.backend.ffm.llama_h.llama_h.*;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import lm.backend.ffm.llama_h.llama_model_params;
@@ -20,10 +21,19 @@ public final class Model implements AutoCloseable {
     final MemorySegment vocab;
 
     public Model(Path gguf) {
+        this(gguf, Map.of());
+    }
+
+    // integerOverrides replace integer metadata keys of the GGUF at load time (llama.cpp's
+    // kv overrides) — how a decider switches Gemma 4's sliding window off without a new file.
+    public Model(Path gguf, Map<String, Long> integerOverrides) {
         ensureBackendInit();
         var pathSeg = modelArena.allocateFrom(gguf.toAbsolutePath().toString());
         var params = llama_model_default_params(modelArena);
         llama_model_params.n_gpu_layers(params, -1);
+        if (!integerOverrides.isEmpty()) {
+            llama_model_params.kv_overrides(params, KvOverrides.allocate(modelArena, integerOverrides));
+        }
         this.handle = llama_model_load_from_file(pathSeg, params);
         if (MemorySegment.NULL.equals(handle)) {
             modelArena.close();
