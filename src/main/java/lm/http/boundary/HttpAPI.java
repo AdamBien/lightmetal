@@ -9,10 +9,14 @@ import java.util.concurrent.Executors;
 
 import com.sun.net.httpserver.HttpServer;
 
+import lm.decision.boundary.Decider;
+import lm.decision.control.Companion;
 import lm.generation.boundary.LightMetal;
 import lm.http.control.ChatCompletionsHandler;
+import lm.http.control.HealthHandler;
 import lm.http.control.MessagesHandler;
 import lm.http.control.ModelsHandler;
+import lm.http.control.SystemOneHandler;
 import lm.logging.control.Log;
 
 public final class HttpAPI implements AutoCloseable {
@@ -26,6 +30,10 @@ public final class HttpAPI implements AutoCloseable {
     }
 
     public static void serve(Path modelPath, int port) {
+        if (Companion.isDecider(modelPath)) {
+            serveDecider(modelPath, port);
+            return;
+        }
         var lm = LightMetal.load(modelPath);
         var api = HttpAPI.start(lm, port);
         var latch = new CountDownLatch(1);
@@ -48,6 +56,50 @@ public final class HttpAPI implements AutoCloseable {
             latch.await();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    // A GGUF with a readout beside it is a decider: the process serves decisions, not chat.
+    static void serveDecider(Path modelPath, int port) {
+        var decider = Decider.load(modelPath);
+        var api = HttpAPI.start(decider, port);
+        var latch = new CountDownLatch(1);
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            Log.system("[shutting down]");
+            api.close();
+            decider.close();
+            latch.countDown();
+        }));
+        var base = "http://localhost:" + api.port();
+        Log.success("[lightmetal deciding with %s on %s]".formatted(decider.name(), base));
+        Log.system("  Strands Decider   : POST " + base + "/v1/systemone  (also /invocations)");
+        Log.system("  Health            : GET  " + base + "/health  (also /ping)");
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    public static HttpAPI start(Decider decider, int port) {
+        try {
+            var server = HttpServer.create(new InetSocketAddress(port), 0);
+            var executor = Executors.newSingleThreadExecutor(r -> {
+                var t = new Thread(r, "lightmetal-http");
+                t.setDaemon(false);
+                return t;
+            });
+            var systemOne = new SystemOneHandler(decider);
+            var health = new HealthHandler(decider);
+            server.createContext("/v1/systemone", systemOne);
+            server.createContext("/invocations", systemOne);
+            server.createContext("/health", health);
+            server.createContext("/ping", health);
+            server.setExecutor(executor);
+            server.start();
+            return new HttpAPI(server, executor);
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot start HTTP server on port " + port, e);
         }
     }
 

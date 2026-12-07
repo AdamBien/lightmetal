@@ -153,4 +153,24 @@
 ///   disconnects before the answer — http BC.
 /// - Rejecting a chat or completion against a loaded decider — generation
 ///   BC (system decision D1).
+///
+/// ## Notes
+///
+/// A decider is the decoder GGUF plus `<base>.readout.safetensors` beside it,
+/// where `<base>` is the GGUF file name without its extension; an optional
+/// `<base>.decision_config.json` carries the temperature, the soft-cap and the
+/// validated prompt length, else the published v2 values apply. The decoder
+/// is converted from the published checkpoint like any Gemma 4 model; the
+/// readout is the published file renamed. A GGUF with a readout beside it is
+/// served as a decider, never as a chat model.
+///
+/// `decision.context.length` (default 8192) sizes the decoding session; one
+/// prompt — the state plus one question — must fit it whole, because the
+/// bidirectional pass of the v2 recipe cannot be split across batches. The
+/// same recipe attends without Gemma 4's sliding window, which the load
+/// switches off through llama.cpp's metadata override.
+///
+/// The in-process path registers under `META-INF/services/java.util.function.Function`
+/// — not `UnaryOperator`, which the chat embedding owns, so a host taking the
+/// first provider of either descriptor never gets the wrong one.
 package lm.decision;

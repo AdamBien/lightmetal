@@ -114,7 +114,7 @@ public class JSONObject {
      * Construct an empty JSONObject.
      */
     public JSONObject() {
-        this.map = new HashMap<>();
+        this.map = new LinkedHashMap<>();
     }
 
     /**
@@ -287,9 +287,9 @@ public class JSONObject {
           throw new IllegalStateException("JSONObject has reached recursion depth limit of " + jsonParserConfiguration.maxNestingDepth());
         }
         if (m == null) {
-            this.map = new HashMap<>();
+            this.map = new LinkedHashMap<>();
         } else {
-            this.map = new HashMap<>(m.size());
+            this.map = new LinkedHashMap<>(m.size());
         	for (final Entry<?, ?> e : m.entrySet()) {
         	    if(e.getKey() == null) {
         	        throw new NullPointerException("Null key.");
@@ -342,7 +342,7 @@ public class JSONObject {
      * @param initialCapacity initial capacity of the internal map.
      */
     protected JSONObject(int initialCapacity){
-        this.map = new HashMap<>(initialCapacity);
+        this.map = new LinkedHashMap<>(initialCapacity);
     }
 
     /**
