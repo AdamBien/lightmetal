@@ -20,6 +20,7 @@ import static java.lang.foreign.MemoryLayout.PathElement.*;
  *     uint32_t n_ubatch;
  *     uint32_t n_seq_max;
  *     uint32_t n_rs_seq;
+ *     uint32_t n_outputs_max;
  *     int32_t n_threads;
  *     int32_t n_threads_batch;
  *     enum llama_context_type ctx_type;
@@ -49,6 +50,7 @@ import static java.lang.foreign.MemoryLayout.PathElement.*;
  *     _Bool kv_unified;
  *     struct llama_sampler_seq_config *samplers;
  *     size_t n_samplers;
+ *     struct llama_context *ctx_other;
  * }
  * }
  */
@@ -64,6 +66,7 @@ public class llama_context_params {
         llama_h.C_INT.withName("n_ubatch"),
         llama_h.C_INT.withName("n_seq_max"),
         llama_h.C_INT.withName("n_rs_seq"),
+        llama_h.C_INT.withName("n_outputs_max"),
         llama_h.C_INT.withName("n_threads"),
         llama_h.C_INT.withName("n_threads_batch"),
         llama_h.C_INT.withName("ctx_type"),
@@ -79,6 +82,7 @@ public class llama_context_params {
         llama_h.C_FLOAT.withName("yarn_beta_slow"),
         llama_h.C_INT.withName("yarn_orig_ctx"),
         llama_h.C_FLOAT.withName("defrag_thold"),
+        MemoryLayout.paddingLayout(4),
         llama_h.C_POINTER.withName("cb_eval"),
         llama_h.C_POINTER.withName("cb_eval_user_data"),
         llama_h.C_INT.withName("type_k"),
@@ -93,7 +97,8 @@ public class llama_context_params {
         llama_h.C_BOOL.withName("kv_unified"),
         MemoryLayout.paddingLayout(2),
         llama_h.C_POINTER.withName("samplers"),
-        llama_h.C_LONG.withName("n_samplers")
+        llama_h.C_LONG.withName("n_samplers"),
+        llama_h.C_POINTER.withName("ctx_other")
     ).withName("llama_context_params");
 
     /**
@@ -321,6 +326,50 @@ public class llama_context_params {
      */
     public static void n_rs_seq(MemorySegment struct, int fieldValue) {
         struct.set(n_rs_seq$LAYOUT, n_rs_seq$OFFSET, fieldValue);
+    }
+
+    private static final OfInt n_outputs_max$LAYOUT = (OfInt)$LAYOUT.select(groupElement("n_outputs_max"));
+
+    /**
+     * Layout for field:
+     * {@snippet lang=c :
+     * uint32_t n_outputs_max
+     * }
+     */
+    public static final OfInt n_outputs_max$layout() {
+        return n_outputs_max$LAYOUT;
+    }
+
+    private static final long n_outputs_max$OFFSET = $LAYOUT.byteOffset(groupElement("n_outputs_max"));
+
+    /**
+     * Offset for field:
+     * {@snippet lang=c :
+     * uint32_t n_outputs_max
+     * }
+     */
+    public static final long n_outputs_max$offset() {
+        return n_outputs_max$OFFSET;
+    }
+
+    /**
+     * Getter for field:
+     * {@snippet lang=c :
+     * uint32_t n_outputs_max
+     * }
+     */
+    public static int n_outputs_max(MemorySegment struct) {
+        return struct.get(n_outputs_max$LAYOUT, n_outputs_max$OFFSET);
+    }
+
+    /**
+     * Setter for field:
+     * {@snippet lang=c :
+     * uint32_t n_outputs_max
+     * }
+     */
+    public static void n_outputs_max(MemorySegment struct, int fieldValue) {
+        struct.set(n_outputs_max$LAYOUT, n_outputs_max$OFFSET, fieldValue);
     }
 
     private static final OfInt n_threads$LAYOUT = (OfInt)$LAYOUT.select(groupElement("n_threads"));
@@ -1597,6 +1646,50 @@ public class llama_context_params {
      */
     public static void n_samplers(MemorySegment struct, long fieldValue) {
         struct.set(n_samplers$LAYOUT, n_samplers$OFFSET, fieldValue);
+    }
+
+    private static final AddressLayout ctx_other$LAYOUT = (AddressLayout)$LAYOUT.select(groupElement("ctx_other"));
+
+    /**
+     * Layout for field:
+     * {@snippet lang=c :
+     * struct llama_context *ctx_other
+     * }
+     */
+    public static final AddressLayout ctx_other$layout() {
+        return ctx_other$LAYOUT;
+    }
+
+    private static final long ctx_other$OFFSET = $LAYOUT.byteOffset(groupElement("ctx_other"));
+
+    /**
+     * Offset for field:
+     * {@snippet lang=c :
+     * struct llama_context *ctx_other
+     * }
+     */
+    public static final long ctx_other$offset() {
+        return ctx_other$OFFSET;
+    }
+
+    /**
+     * Getter for field:
+     * {@snippet lang=c :
+     * struct llama_context *ctx_other
+     * }
+     */
+    public static MemorySegment ctx_other(MemorySegment struct) {
+        return struct.get(ctx_other$LAYOUT, ctx_other$OFFSET);
+    }
+
+    /**
+     * Setter for field:
+     * {@snippet lang=c :
+     * struct llama_context *ctx_other
+     * }
+     */
+    public static void ctx_other(MemorySegment struct, MemorySegment fieldValue) {
+        struct.set(ctx_other$LAYOUT, ctx_other$OFFSET, fieldValue);
     }
 
     /**

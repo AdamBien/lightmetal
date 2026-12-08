@@ -19,19 +19,18 @@ import static java.lang.foreign.MemoryLayout.PathElement.*;
  *     const struct llama_model_tensor_buft_override *tensor_buft_overrides;
  *     int32_t n_gpu_layers;
  *     enum llama_split_mode split_mode;
+ *     enum llama_load_mode load_mode;
  *     int32_t main_gpu;
  *     const float *tensor_split;
  *     llama_progress_callback progress_callback;
  *     void *progress_callback_user_data;
  *     const struct llama_model_kv_override *kv_overrides;
  *     _Bool vocab_only;
- *     _Bool use_mmap;
- *     _Bool use_direct_io;
- *     _Bool use_mlock;
  *     _Bool check_tensors;
  *     _Bool use_extra_bufts;
  *     _Bool no_host;
  *     _Bool no_alloc;
+ *     _Bool load_mtp;
  * }
  * }
  */
@@ -46,20 +45,19 @@ public class llama_model_params {
         llama_h.C_POINTER.withName("tensor_buft_overrides"),
         llama_h.C_INT.withName("n_gpu_layers"),
         llama_h.C_INT.withName("split_mode"),
+        llama_h.C_INT.withName("load_mode"),
         llama_h.C_INT.withName("main_gpu"),
-        MemoryLayout.paddingLayout(4),
         llama_h.C_POINTER.withName("tensor_split"),
         llama_h.C_POINTER.withName("progress_callback"),
         llama_h.C_POINTER.withName("progress_callback_user_data"),
         llama_h.C_POINTER.withName("kv_overrides"),
         llama_h.C_BOOL.withName("vocab_only"),
-        llama_h.C_BOOL.withName("use_mmap"),
-        llama_h.C_BOOL.withName("use_direct_io"),
-        llama_h.C_BOOL.withName("use_mlock"),
         llama_h.C_BOOL.withName("check_tensors"),
         llama_h.C_BOOL.withName("use_extra_bufts"),
         llama_h.C_BOOL.withName("no_host"),
-        llama_h.C_BOOL.withName("no_alloc")
+        llama_h.C_BOOL.withName("no_alloc"),
+        llama_h.C_BOOL.withName("load_mtp"),
+        MemoryLayout.paddingLayout(2)
     ).withName("llama_model_params");
 
     /**
@@ -243,6 +241,50 @@ public class llama_model_params {
      */
     public static void split_mode(MemorySegment struct, int fieldValue) {
         struct.set(split_mode$LAYOUT, split_mode$OFFSET, fieldValue);
+    }
+
+    private static final OfInt load_mode$LAYOUT = (OfInt)$LAYOUT.select(groupElement("load_mode"));
+
+    /**
+     * Layout for field:
+     * {@snippet lang=c :
+     * enum llama_load_mode load_mode
+     * }
+     */
+    public static final OfInt load_mode$layout() {
+        return load_mode$LAYOUT;
+    }
+
+    private static final long load_mode$OFFSET = $LAYOUT.byteOffset(groupElement("load_mode"));
+
+    /**
+     * Offset for field:
+     * {@snippet lang=c :
+     * enum llama_load_mode load_mode
+     * }
+     */
+    public static final long load_mode$offset() {
+        return load_mode$OFFSET;
+    }
+
+    /**
+     * Getter for field:
+     * {@snippet lang=c :
+     * enum llama_load_mode load_mode
+     * }
+     */
+    public static int load_mode(MemorySegment struct) {
+        return struct.get(load_mode$LAYOUT, load_mode$OFFSET);
+    }
+
+    /**
+     * Setter for field:
+     * {@snippet lang=c :
+     * enum llama_load_mode load_mode
+     * }
+     */
+    public static void load_mode(MemorySegment struct, int fieldValue) {
+        struct.set(load_mode$LAYOUT, load_mode$OFFSET, fieldValue);
     }
 
     private static final OfInt main_gpu$LAYOUT = (OfInt)$LAYOUT.select(groupElement("main_gpu"));
@@ -509,138 +551,6 @@ public class llama_model_params {
         struct.set(vocab_only$LAYOUT, vocab_only$OFFSET, fieldValue);
     }
 
-    private static final OfBoolean use_mmap$LAYOUT = (OfBoolean)$LAYOUT.select(groupElement("use_mmap"));
-
-    /**
-     * Layout for field:
-     * {@snippet lang=c :
-     * _Bool use_mmap
-     * }
-     */
-    public static final OfBoolean use_mmap$layout() {
-        return use_mmap$LAYOUT;
-    }
-
-    private static final long use_mmap$OFFSET = $LAYOUT.byteOffset(groupElement("use_mmap"));
-
-    /**
-     * Offset for field:
-     * {@snippet lang=c :
-     * _Bool use_mmap
-     * }
-     */
-    public static final long use_mmap$offset() {
-        return use_mmap$OFFSET;
-    }
-
-    /**
-     * Getter for field:
-     * {@snippet lang=c :
-     * _Bool use_mmap
-     * }
-     */
-    public static boolean use_mmap(MemorySegment struct) {
-        return struct.get(use_mmap$LAYOUT, use_mmap$OFFSET);
-    }
-
-    /**
-     * Setter for field:
-     * {@snippet lang=c :
-     * _Bool use_mmap
-     * }
-     */
-    public static void use_mmap(MemorySegment struct, boolean fieldValue) {
-        struct.set(use_mmap$LAYOUT, use_mmap$OFFSET, fieldValue);
-    }
-
-    private static final OfBoolean use_direct_io$LAYOUT = (OfBoolean)$LAYOUT.select(groupElement("use_direct_io"));
-
-    /**
-     * Layout for field:
-     * {@snippet lang=c :
-     * _Bool use_direct_io
-     * }
-     */
-    public static final OfBoolean use_direct_io$layout() {
-        return use_direct_io$LAYOUT;
-    }
-
-    private static final long use_direct_io$OFFSET = $LAYOUT.byteOffset(groupElement("use_direct_io"));
-
-    /**
-     * Offset for field:
-     * {@snippet lang=c :
-     * _Bool use_direct_io
-     * }
-     */
-    public static final long use_direct_io$offset() {
-        return use_direct_io$OFFSET;
-    }
-
-    /**
-     * Getter for field:
-     * {@snippet lang=c :
-     * _Bool use_direct_io
-     * }
-     */
-    public static boolean use_direct_io(MemorySegment struct) {
-        return struct.get(use_direct_io$LAYOUT, use_direct_io$OFFSET);
-    }
-
-    /**
-     * Setter for field:
-     * {@snippet lang=c :
-     * _Bool use_direct_io
-     * }
-     */
-    public static void use_direct_io(MemorySegment struct, boolean fieldValue) {
-        struct.set(use_direct_io$LAYOUT, use_direct_io$OFFSET, fieldValue);
-    }
-
-    private static final OfBoolean use_mlock$LAYOUT = (OfBoolean)$LAYOUT.select(groupElement("use_mlock"));
-
-    /**
-     * Layout for field:
-     * {@snippet lang=c :
-     * _Bool use_mlock
-     * }
-     */
-    public static final OfBoolean use_mlock$layout() {
-        return use_mlock$LAYOUT;
-    }
-
-    private static final long use_mlock$OFFSET = $LAYOUT.byteOffset(groupElement("use_mlock"));
-
-    /**
-     * Offset for field:
-     * {@snippet lang=c :
-     * _Bool use_mlock
-     * }
-     */
-    public static final long use_mlock$offset() {
-        return use_mlock$OFFSET;
-    }
-
-    /**
-     * Getter for field:
-     * {@snippet lang=c :
-     * _Bool use_mlock
-     * }
-     */
-    public static boolean use_mlock(MemorySegment struct) {
-        return struct.get(use_mlock$LAYOUT, use_mlock$OFFSET);
-    }
-
-    /**
-     * Setter for field:
-     * {@snippet lang=c :
-     * _Bool use_mlock
-     * }
-     */
-    public static void use_mlock(MemorySegment struct, boolean fieldValue) {
-        struct.set(use_mlock$LAYOUT, use_mlock$OFFSET, fieldValue);
-    }
-
     private static final OfBoolean check_tensors$LAYOUT = (OfBoolean)$LAYOUT.select(groupElement("check_tensors"));
 
     /**
@@ -815,6 +725,50 @@ public class llama_model_params {
      */
     public static void no_alloc(MemorySegment struct, boolean fieldValue) {
         struct.set(no_alloc$LAYOUT, no_alloc$OFFSET, fieldValue);
+    }
+
+    private static final OfBoolean load_mtp$LAYOUT = (OfBoolean)$LAYOUT.select(groupElement("load_mtp"));
+
+    /**
+     * Layout for field:
+     * {@snippet lang=c :
+     * _Bool load_mtp
+     * }
+     */
+    public static final OfBoolean load_mtp$layout() {
+        return load_mtp$LAYOUT;
+    }
+
+    private static final long load_mtp$OFFSET = $LAYOUT.byteOffset(groupElement("load_mtp"));
+
+    /**
+     * Offset for field:
+     * {@snippet lang=c :
+     * _Bool load_mtp
+     * }
+     */
+    public static final long load_mtp$offset() {
+        return load_mtp$OFFSET;
+    }
+
+    /**
+     * Getter for field:
+     * {@snippet lang=c :
+     * _Bool load_mtp
+     * }
+     */
+    public static boolean load_mtp(MemorySegment struct) {
+        return struct.get(load_mtp$LAYOUT, load_mtp$OFFSET);
+    }
+
+    /**
+     * Setter for field:
+     * {@snippet lang=c :
+     * _Bool load_mtp
+     * }
+     */
+    public static void load_mtp(MemorySegment struct, boolean fieldValue) {
+        struct.set(load_mtp$LAYOUT, load_mtp$OFFSET, fieldValue);
     }
 
     /**
