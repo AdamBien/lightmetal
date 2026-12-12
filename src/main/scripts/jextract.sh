@@ -43,12 +43,14 @@ FUNCTIONS=(
   llama_sampler_sample llama_sampler_accept llama_sampler_reset
   llama_memory_clear llama_memory_seq_rm
   llama_chat_apply_template
+  llama_model_quantize_default_params llama_model_quantize
 )
 
 STRUCTS=(
   llama_model_params llama_context_params llama_batch
   llama_sampler_chain_params
   llama_chat_message
+  llama_model_quantize_params
 )
 
 TYPEDEFS=( llama_token llama_pos llama_seq_id llama_memory_t )

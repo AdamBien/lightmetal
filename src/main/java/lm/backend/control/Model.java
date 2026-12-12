@@ -72,7 +72,7 @@ public final class Model implements AutoCloseable {
         Log.debug("[chat_template]\n" + tmpl + "\n[/chat_template]");
     }
 
-    private static void ensureBackendInit() {
+    static void ensureBackendInit() {
         if (INITIALIZED.compareAndSet(false, true)) {
             LlamaLog.install();
             llama_backend_init();

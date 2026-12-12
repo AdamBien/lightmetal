@@ -10,6 +10,7 @@
 /// - `generate-tokens` — decode a prompt and stream sampled tokens
 /// - `reset-session` — clear the session's KV cache for the next conversation
 /// - `unload-model` — release session and model resources deterministically
+/// - `quantize-model` — rewrite a GGUF in another quantization
 ///
 /// ## Requirements
 ///
@@ -53,6 +54,16 @@
 ///
 /// - R4.1 — When a session is reset, the BC shall clear its KV cache so the
 ///   next prompt starts fresh.
+///
+/// ### R5: Quantize a model
+///
+/// - R5.1 — When a GGUF is quantized, the BC shall write the requantized
+///   model to the requested file inside the process, without an external
+///   tool.
+/// - R5.2 — If the quantization type is unknown, then the BC shall fail
+///   before touching either file, listing the supported types.
+/// - R5.3 — If the native quantization fails, then the BC shall fail, naming
+///   the input file and the type.
 ///
 /// ## Out of scope
 ///
