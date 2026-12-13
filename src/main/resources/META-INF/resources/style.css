@@ -5,10 +5,9 @@
 body {
     min-block-size: 100dvh;
     margin: 0;
-    padding-inline: var(--spacing-lg);
     container-type: inline-size;
     font-family: var(--font-body);
-    font-size: clamp(0.9rem, 0.85rem + 0.25vw, 1rem);
+    font-size: clamp(0.9rem, 0.86rem + 0.2vw, 1rem);
     line-height: 1.5;
     color: var(--color-on-surface);
     background-color: var(--color-surface);
@@ -18,10 +17,11 @@ body {
     position: absolute;
     inset-block-start: var(--spacing-sm);
     inset-inline-start: var(--spacing-sm);
+    z-index: 1;
     padding: var(--spacing-sm) var(--spacing-md);
     color: var(--color-on-primary);
     background-color: var(--color-primary);
-    border-radius: var(--rounded-md);
+    border-radius: var(--rounded-sm);
     transform: translateY(-200%);
 }
 .skip-link:focus-visible {
@@ -38,55 +38,72 @@ h1, h2, h3 {
     line-height: 1.2;
 }
 h1 {
-    padding-block: var(--spacing-md);
-    font-size: 1.5rem;
+    font-size: 1.1rem;
+    font-weight: 650;
+    letter-spacing: 0.01em;
 }
 h2 {
-    font-size: 1.2rem;
+    font-size: 0.8rem;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-on-surface-muted);
 }
 h3 {
-    font-size: 1rem;
     font-family: var(--font-mono);
+    font-size: 1rem;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+/* page frame */
+
+body > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-sm) var(--spacing-lg);
+    padding: var(--spacing-md) var(--spacing-lg);
+    background-color: var(--color-surface-raised);
+    border-block-end: 1px solid var(--color-border);
+}
+main {
+    max-inline-size: 90rem;
+    margin-inline: auto;
+    padding: var(--spacing-lg);
 }
 
 b-console {
     display: grid;
-    gap: var(--spacing-lg);
-    padding-block-end: var(--spacing-xl);
-    grid-template-columns: 1fr;
-    grid-template-areas:
-        "decider"
-        "request"
-        "answers";
+    gap: var(--spacing-xl);
+    grid-template-columns: minmax(0, 1fr);
 }
-@container (min-width: 60em) {
+@container (min-width: 64em) {
     b-console {
-        grid-template-columns: 1fr 1fr;
-        grid-template-areas:
-            "decider decider"
-            "request answers";
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         align-items: start;
     }
+    b-console-answers {
+        position: sticky;
+        inset-block-start: var(--spacing-lg);
+        max-block-size: calc(100dvh - 2 * var(--spacing-lg));
+        overflow-y: auto;
+    }
 }
-b-console-decider {
-    grid-area: decider;
-}
-b-console-request {
-    grid-area: request;
-}
-b-console-answers {
-    grid-area: answers;
-}
+
+/* decider */
 
 b-console-decider dl {
     display: flex;
     flex-wrap: wrap;
+    align-items: baseline;
     gap: var(--spacing-xs) var(--spacing-sm);
     margin: 0;
-    color: var(--color-on-surface-muted);
+    font-size: 0.85rem;
 }
 dt {
-    font-weight: 700;
+    color: var(--color-on-surface-muted);
 }
 dd {
     margin: 0;
@@ -94,134 +111,317 @@ dd {
 b-console-decider dd {
     margin-inline-end: var(--spacing-md);
     font-family: var(--font-mono);
+    overflow-wrap: anywhere;
 }
+b-console-decider dd:last-child {
+    margin-inline-end: 0;
+}
+
+/* request */
 
 b-console-request form {
     display: flex;
     flex-direction: column;
-    align-items: stretch;
     gap: var(--spacing-md);
 }
-fieldset {
+.heading {
     display: flex;
-    flex-direction: column;
-    gap: var(--spacing-sm);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-md);
+    min-block-size: 2rem;
+}
+fieldset {
+    min-inline-size: 0;
     margin: 0;
-    padding: var(--spacing-md);
-    border: 1px solid var(--color-border);
-    border-radius: var(--rounded-md);
-    background-color: var(--color-surface-raised);
+    padding: 0;
+    border: none;
 }
 legend {
-    padding-inline: var(--spacing-xs);
-    font-weight: 700;
+    padding: 0;
+}
+.question {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+    padding: var(--spacing-md);
+    background-color: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-radius: var(--rounded-md);
+    box-shadow: var(--shadow-raised);
+}
+.question > legend {
+    float: inline-start;
+    inline-size: 100%;
+    font-size: 0.8rem;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-on-surface-muted);
+}
+.pair {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--spacing-md);
+    clear: both;
+}
+.option {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+    align-items: end;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm);
+    background-color: var(--color-surface-sunken);
+    border-radius: var(--rounded-sm);
+}
+.option > legend {
+    float: inline-start;
+    grid-column: 1 / -1;
+    font-size: 0.8rem;
+    color: var(--color-on-surface-muted);
+}
+.level {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--spacing-sm);
 }
 label {
     display: grid;
     gap: var(--spacing-xs);
-    font-weight: 700;
+    font-size: 0.85rem;
+    font-weight: 600;
 }
 input, select, textarea {
     inline-size: 100%;
-    padding: var(--spacing-sm);
+    min-block-size: 2.5rem;
+    padding: var(--spacing-sm) 0.75rem;
     font: inherit;
+    font-size: 1rem;
     font-weight: 400;
     color: var(--color-on-surface);
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--rounded-md);
+    background-color: var(--color-surface-raised);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--rounded-sm);
 }
 textarea {
     resize: vertical;
+    line-height: 1.45;
 }
-.level, .actions {
+.remove {
+    align-self: end;
+}
+.actions {
     display: flex;
-    align-items: end;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--spacing-sm);
+    padding-block-start: var(--spacing-md);
+    border-block-start: 1px solid var(--color-border);
 }
-.level label {
-    flex: 1;
-}
+
+/* buttons: primary submits, default is secondary, small adds, quiet removes */
 
 button {
     align-self: start;
+    min-block-size: 2.5rem;
     padding: var(--spacing-sm) var(--spacing-md);
     font: inherit;
+    font-weight: 600;
     color: var(--color-on-surface);
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--rounded-md);
+    background-color: var(--color-surface-raised);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--rounded-sm);
     cursor: pointer;
 }
+button:hover {
+    background-color: var(--color-surface-sunken);
+}
 button[type="submit"] {
+    padding-inline: var(--spacing-xl);
     color: var(--color-on-primary);
     background-color: var(--color-primary);
     border-color: var(--color-primary);
+}
+button[type="submit"]:hover {
+    background-color: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
+}
+button.small {
+    min-block-size: 2rem;
+    padding: var(--spacing-xs) 0.75rem;
+    font-size: 0.85rem;
+}
+button.quiet {
+    min-block-size: 2rem;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: var(--color-primary);
+    background-color: transparent;
+    border-color: transparent;
+}
+button.quiet:hover {
+    text-decoration: underline;
+}
+.option button.quiet, .level button.quiet, button.remove {
+    align-self: end;
+    justify-self: end;
+    min-block-size: 2.5rem;
+    color: var(--color-danger);
 }
 button:disabled {
     opacity: 0.5;
     cursor: progress;
 }
 
+/* messages */
+
 [role="alert"] {
     margin: 0;
     padding: var(--spacing-sm) var(--spacing-md);
     color: var(--color-danger);
     background-color: var(--color-danger-surface);
-    border-radius: var(--rounded-md);
+    border-inline-start: 3px solid var(--color-danger);
+    border-radius: var(--rounded-sm);
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
-[role="status"] {
+[role="status"], .placeholder, .usage {
     margin: 0;
     color: var(--color-on-surface-muted);
 }
+body > header [role="alert"] {
+    padding-block: var(--spacing-xs);
+    font-size: 0.85rem;
+}
+.placeholder, b-console-answers > [role="status"] {
+    padding: var(--spacing-xl) var(--spacing-md);
+    text-align: center;
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--rounded-md);
+}
 
-b-console-answers section {
+/* answers */
+
+b-console-answers > section {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-md);
 }
+b-console-answers > section > h2 {
+    display: flex;
+    align-items: center;
+    min-block-size: 2rem;
+}
 b-console-answers section section {
-    gap: var(--spacing-sm);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
     padding: var(--spacing-md);
+    background-color: var(--color-surface-raised);
     border: 1px solid var(--color-border);
     border-radius: var(--rounded-md);
+    box-shadow: var(--shadow-raised);
+}
+b-console-answers .heading {
+    min-block-size: 0;
+    align-items: baseline;
+}
+.type {
+    padding: 0 var(--spacing-sm);
+    font-size: 0.75rem;
+    color: var(--color-on-surface-muted);
+    border: 1px solid var(--color-border);
+    border-radius: var(--rounded-full);
 }
 b-console-answers dl {
     display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: var(--spacing-xs) var(--spacing-md);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-template-rows: auto auto;
+    gap: 0 var(--spacing-md);
     margin: 0;
 }
+b-console-answers dt {
+    font-size: 0.8rem;
+}
+b-console-answers dd {
+    font-size: 1.35rem;
+    font-weight: 650;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+/* probability bars: one hue, the track a lighter step of it, the value in text ink at the end */
+
 b-console-answers ul {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-sm);
+    display: grid;
+    grid-template-columns: minmax(4ch, max-content) minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: var(--spacing-sm) var(--spacing-md);
     margin: 0;
     padding: 0;
     list-style: none;
 }
 b-console-answers li {
-    display: flex;
-    align-items: end;
-    gap: var(--spacing-md);
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
 }
 b-console-answers li label {
-    flex: 1;
+    display: grid;
+    grid-column: 1 / 3;
+    grid-template-columns: subgrid;
+    align-items: center;
+    column-gap: var(--spacing-md);
+    font-size: 0.9rem;
     font-weight: 400;
+    overflow-wrap: anywhere;
 }
 b-console-answers li span {
-    min-inline-size: 7ch;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
     text-align: end;
-    font-family: var(--font-mono);
+}
+b-console-answers li.chosen label, b-console-answers li.chosen span {
+    font-weight: 650;
 }
 meter {
+    appearance: none;
     inline-size: 100%;
-    block-size: var(--spacing-md);
+    block-size: var(--bar-size);
+    background: var(--color-bar-track);
+    border: none;
+    border-radius: 0 var(--rounded-sm) var(--rounded-sm) 0;
 }
-b-console-answers p {
-    margin: 0;
-    color: var(--color-on-surface-muted);
+meter::-webkit-meter-bar {
+    block-size: var(--bar-size);
+    background: var(--color-bar-track);
+    border: none;
+    border-radius: 0 var(--rounded-sm) var(--rounded-sm) 0;
+}
+meter::-webkit-meter-optimum-value {
+    background: var(--color-bar);
+    border-radius: 0 var(--rounded-sm) var(--rounded-sm) 0;
+}
+meter::-moz-meter-bar {
+    background: var(--color-bar);
+    border-radius: 0 var(--rounded-sm) var(--rounded-sm) 0;
+}
+.usage {
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 34em) {
+    main {
+        padding: var(--spacing-md);
+    }
+    .pair, .option {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

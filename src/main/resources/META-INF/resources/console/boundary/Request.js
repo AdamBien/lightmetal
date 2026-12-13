@@ -26,7 +26,7 @@ const noulFields = ({ trueDescription, falseDescription }, question) => html`
 
 const choiceFields = ({ options }, question) => html`
     ${options.map(({ label, description }, option) => html`
-    <fieldset>
+    <fieldset class="option">
         <legend>Option ${option + 1}</legend>
         <label>Label
             <input type="text" name="label" autocomplete="off" .value="${label}"
@@ -36,10 +36,10 @@ const choiceFields = ({ options }, question) => html`
             <input type="text" name="description" autocomplete="off" .value="${description}"
                 @input="${({ target: { name, value } }) => optionChanged(question, option, name, value)}">
         </label>
-        <button type="button" @click="${_ => optionRemoved(question, option)}">Remove option ${option + 1}</button>
+        <button type="button" class="quiet" @click="${_ => optionRemoved(question, option)}">Remove option ${option + 1}</button>
     </fieldset>
     `)}
-    <button type="button" @click="${_ => optionAdded(question)}">Add option</button>
+    <button type="button" class="small" @click="${_ => optionAdded(question)}">Add option</button>
 `;
 
 const scoreFields = ({ levels }, question) => html`
@@ -49,17 +49,18 @@ const scoreFields = ({ levels }, question) => html`
             <input type="text" name="level" autocomplete="off" .value="${label}"
                 @input="${({ target: { value } }) => levelChanged(question, level, value)}">
         </label>
-        <button type="button" @click="${_ => levelRemoved(question, level)}">Remove level ${level + 1}</button>
+        <button type="button" class="quiet" @click="${_ => levelRemoved(question, level)}">Remove level ${level + 1}</button>
     </div>
     `)}
-    <button type="button" @click="${_ => levelAdded(question)}">Add level</button>
+    <button type="button" class="small" @click="${_ => levelAdded(question)}">Add level</button>
 `;
 
 const TYPE_FIELDS = { noul: noulFields, choice: choiceFields, score: scoreFields };
 
 const questionFields = (question, position) => html`
-    <fieldset>
+    <fieldset class="question">
         <legend>Question ${position + 1}</legend>
+        <div class="pair">
         <label>Name
             <input type="text" name="name" autocomplete="off" .value="${question.name}"
                 @input="${({ target: { name, value } }) => questionChanged(position, name, value)}">
@@ -72,12 +73,13 @@ const questionFields = (question, position) => html`
                 <option>score</option>
             </select>
         </label>
+        </div>
         <label>Instructions
             <textarea name="instructions" rows="2" .value="${question.instructions}"
                 @input="${({ target: { name, value } }) => questionChanged(position, name, value)}"></textarea>
         </label>
         ${TYPE_FIELDS[question.type](question, position)}
-        <button type="button" @click="${_ => questionRemoved(position)}">Remove question ${position + 1}</button>
+        <button type="button" class="quiet remove" @click="${_ => questionRemoved(position)}">Remove question ${position + 1}</button>
     </fieldset>
 `;
 
@@ -89,14 +91,16 @@ class Request extends BElement {
         const { state, questions, pending, refusal, copied } = this.state;
         return html`
         <form @submit="${submit}">
-            <h2>Request</h2>
-            <button type="button" ?disabled="${pending}" @click="${exampleLoaded}">Load the Java example</button>
+            <div class="heading">
+                <h2>Request</h2>
+                <button type="button" class="quiet" ?disabled="${pending}" @click="${exampleLoaded}">Load the Java example</button>
+            </div>
             <label>State
                 <textarea name="state" rows="6" .value="${state}"
                     @input="${({ target: { value } }) => stateChanged(value)}"></textarea>
             </label>
             ${questions.map(questionFields)}
-            <button type="button" @click="${questionAdded}">Add question</button>
+            <button type="button" class="small" @click="${questionAdded}">Add question</button>
             <div class="actions">
                 <button type="submit" ?disabled="${pending}">Decide</button>
                 <button type="button" @click="${copyRequest}">Copy as curl</button>

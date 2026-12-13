@@ -7,7 +7,6 @@ import "./Answers.js";
 class Console extends BElement {
     view() {
         return html`
-        <b-console-decider></b-console-decider>
         <b-console-request></b-console-request>
         <b-console-answers></b-console-answers>
         `;

@@ -4,8 +4,8 @@ import { html, nothing } from "lit-html";
 const PERCENT = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 2 });
 const VALUE_TERM = { choice: "Chosen option", score: "Score" };
 
-const bar = ({ label, probability }) => html`
-    <li>
+const bar = chosen => ({ label, probability }) => html`
+    <li class="${label === chosen ? "chosen" : ""}">
         <label>${label}
             <meter min="0" max="1" value="${probability}"></meter>
         </label>
@@ -24,9 +24,12 @@ const verdict = ({ type, value, confidence }) => html`
 
 const answerView = answer => html`
     <section aria-label="Answer ${answer.name}">
-        <h3>${answer.name}</h3>
+        <div class="heading">
+            <h3>${answer.name}</h3>
+            <span class="type">${answer.type}</span>
+        </div>
         ${answer.type === "noul" ? nothing : verdict(answer)}
-        <ul>${answer.probabilities.map(bar)}</ul>
+        <ul>${answer.probabilities.map(bar(answer.type === "choice" ? answer.value : ""))}</ul>
     </section>
 `;
 
@@ -49,12 +52,12 @@ class Answers extends BElement {
                 <p role="alert">${failure}</p>
             </section>
         `;
-        if (!answered) return nothing;
+        if (!answered) return html`<p class="placeholder">Answers appear here after a decision.</p>`;
         return html`
         <section aria-label="Answers">
             <h2>Answers</h2>
             ${answers.map(answerView)}
-            <p>${inputTokens} input tokens, ${latencyMs} ms</p>
+            <p class="usage">${inputTokens} input tokens, ${latencyMs} ms</p>
         </section>
         `;
     }
