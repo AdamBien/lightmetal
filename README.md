@@ -4,7 +4,8 @@ GPU LLM inference on Apple Silicon from a single Java 25 executable JAR with
 zero dependencies. Binds a Metal-enabled `libllama.dylib` through the Foreign
 Function & Memory API. Runs Mistral-, Gemma-, Nemotron- and Mellum-architecture
 GGUF models — Mistral Medium 3.5, Mistral 7B Instruct v0.3, Mistral Nemo,
-Devstral, Gemma 3, Gemma 4, Nemotron 3 Nano, Mellum 2.
+Devstral, Gemma 3, Gemma 4, Nemotron 3 Nano, Mellum 2 — and serves the
+[Strands Decider](#strands-decider) v2 decision models built on Gemma 4.
 
 ![lightmetal](lightmetal.png)
 
@@ -20,7 +21,7 @@ Devstral, Gemma 3, Gemma 4, Nemotron 3 Nano, Mellum 2.
 The fastest path is the [`lminstall`](lminstall) script — a single-file Java 25
 script (shebang-launched, no `.java` extension, see the
 [AIrails.dev](https://airails.dev) `java-cli-script` skill) that drops
-`zbo/lightmetal.jar` and the four `lm*` scripts into the current directory:
+`zbo/lightmetal.jar` and the `lm*` scripts into the current directory:
 
 ```
 curl -fLO https://github.com/AdamBien/lightmetal/releases/latest/download/lminstall
@@ -121,13 +122,108 @@ The models payload includes LM Studio rich fields (`display_name`,
 model and its served context window — reflecting `context.length`, not
 the GGUF's training maximum.
 
+## Strands Decider
+
+A [Strands Decider](https://github.com/strands-labs/strands-decider) is not a
+chat model: it answers typed questions about a piece of text in one forward
+pass and returns a probability per option, with no token generation. lightmetal
+serves the v2 deciders (`StrandsAgents/strands-decider-*-gemma4-v2-*`) from the
+same JAR, wire-compatible with the `strands-decider` clients.
+
+A decider is a Gemma 4 decoder GGUF plus two companion files beside it, sharing
+the GGUF's base name:
+
+```
+models/strands-decider-12B-gemma4-v2-2611-Q8_0.gguf
+models/strands-decider-12B-gemma4-v2-2611-Q8_0.readout.safetensors   # required
+models/strands-decider-12B-gemma4-v2-2611-Q8_0.decision_config.json  # optional
+```
+
+The readout is the checkpoint's `readout.safetensors` renamed; the config
+carries the temperature and soft-cap (built-in v2 values apply when absent).
+No GGUF of a v2 decider is published, so the decoder is converted from the
+Hugging Face checkpoint like any Gemma 4 model — [`lmconvert`](lmconvert) does
+that inside the JVM (no Python, no llama.cpp checkout) and places the
+companions:
+
+```
+./lmconvert ~/hf/strands-decider-12B-gemma4-v2-2611        # Q8_0, companions beside it
+./lmserve strands-decider
+```
+
+A GGUF with a readout beside it is served as a decider, never as a chat model:
+`-serve` then exposes `POST /v1/systemone` (alias `/invocations`) and
+`GET /health` (alias `/ping`) instead of the chat endpoints. One process is a
+decider or a generator.
+
+```
+curl -s http://localhost:8080/v1/systemone \
+  -H 'content-type: application/json' \
+  -d '{"state": "Help! My payouts have been failing for 3 days.",
+       "questions": {
+         "urgent": {"type": "noul",   "instructions": "Does this convey urgency?"},
+         "team":   {"type": "choice", "instructions": "Which team should handle this?",
+                    "criteria": {"billing": "payments, payouts", "technical": "bugs, outages"}},
+         "anger":  {"type": "score",  "instructions": "How frustrated is the writer?",
+                    "criteria": ["calm", "frustrated", "furious"]}}}'
+```
+
+Response shape (values illustrative):
+
+```json
+{"model": "strands-decider-12B-gemma4-v2-2611",
+ "answers": {
+   "urgent": {"type": "noul", "noul": 0.9966},
+   "team":   {"type": "choice", "choice": "billing",
+              "probabilities": {"billing": 0.9633, "technical": 0.0367}, "confidence": 0.9266},
+   "anger":  {"type": "score", "score": 1.19, "legend": {"0": "calm", "1": "frustrated", "2": "furious"},
+              "probabilities": {"0": 0.0016, "1": 0.8068, "2": 0.1916}, "confidence": 0.6036}},
+ "usage": {"input_tokens": 238, "output_tokens": 3}, "latency_ms": 412.5}
+```
+
+`noul` is the probability of *true*. A `choice` names the most likely option, a
+`score` the expected level on the ordered rubric; both carry the Strands
+confidence formulas. A question may omit `type` — it is inferred from
+`criteria` as the reference does. The state is encoded once per request and
+shared by every question, as the v2 recipe trains; the state plus one question
+must fit `decision.context.length` (default 8192), else the request is refused
+naming the limit (HTTP 422, `{"detail": …}`). Invalid requests are refused as
+a whole, naming every invalid question.
+
+In-process, a third SPI provider returns the same JSON for a local agent:
+
+```java
+import java.util.ServiceLoader;
+import java.util.function.Function;
+
+var decider = ServiceLoader.load(Function.class).stream()
+        .filter(p -> p.type().getName().equals("lm.decision.boundary.LightMetalDecision"))
+        .findFirst().orElseThrow().get();
+var response = decider.apply("""
+        {"model": "strands-decider-12B-gemma4-v2-2611-Q8_0.gguf",
+         "state": "…", "questions": {"urgent": {"type": "noul", "instructions": "Urgent?"}}}""");
+```
+
+The `model` field names the GGUF inside `models.directory` and falls back to
+`model=…` in `app.properties`; the protocol's placeholder
+`strands-decider-latest` counts as absent. The first call loads the decider,
+later calls reuse it warm, a different model swaps it.
+
+Status: the prompt rendering is verified byte for byte against the reference's
+render goldens, the readout math follows the reference's bf16 recipe, and the
+decoder runs through llama.cpp with the v2 attention (bidirectional, no sliding
+window). The conformance run against the published golden vectors on a
+converted model is still open.
+
 ## Embed via SPI
 
-`lightmetal.jar` registers two providers via `META-INF/services`:
+`lightmetal.jar` registers three providers via `META-INF/services`:
 `lm.generation.boundary.LightMetalText` as `java.util.function.BinaryOperator<String>`
-for plain text completion, and `lm.generation.boundary.LightMetalChat` as
+for plain text completion, `lm.generation.boundary.LightMetalChat` as
 `java.util.function.UnaryOperator<String>` for chat with tool calling
-(JSON-in/JSON-out, same shape as `/v1/messages`). Hosts load either through
+(JSON-in/JSON-out, same shape as `/v1/messages`), and
+`lm.decision.boundary.LightMetalDecision` as `java.util.function.Function<String, String>`
+for [decisions](#strands-decider). Hosts load any of them through
 `ServiceLoader` and invoke it without compiling against any lightmetal type —
 only the JAR on the runtime classpath is needed.
 
@@ -147,15 +243,17 @@ sampling parameters and returns the full text. Each call loads and closes the
 GGUF, so this path suits sporadic invocations — long-lived hosts should run
 `-serve` and hit the HTTP API instead.
 
-The SPI descriptors live under `META-INF/services/java.util.function.BinaryOperator`
-and `.../UnaryOperator`, JDK-owned namespaces. Hosts running multiple unrelated
-providers on the same classpath should filter by
-`instanceof lm.generation.boundary.LightMetalText` (or `LightMetalChat`) rather
+The SPI descriptors live under `META-INF/services/java.util.function.BinaryOperator`,
+`.../UnaryOperator` and `.../Function`, JDK-owned namespaces — one descriptor per
+provider, so a host taking the first provider of a descriptor never gets the
+wrong one. Hosts running multiple unrelated providers on the same classpath
+should filter by `instanceof lm.generation.boundary.LightMetalText` (or
+`LightMetalChat`, or the provider type name for `LightMetalDecision`) rather
 than relying on iteration order.
 
 ## Scripts
 
-The four scripts at the repository root are single-file Java 25 utilities
+The scripts at the repository root are single-file Java 25 utilities
 (shebang-launched, no `.java` extension, see the
 [AIrails.dev](https://airails.dev) `java-cli-script` skill) that use
 `lightmetal.jar` directly off the classpath. `lminstall` puts them next to
@@ -171,6 +269,8 @@ them from the directory that holds the JAR. With `model=…` in
 | [`lmlist`](lmlist) | Lists every GGUF in `models.directory`; the active model (`model=…`) is marked with a green `*`. |
 | [`lmprobe`](lmprobe) | Inspects a GGUF's metadata — name, architecture, bos/eos token ids, a slice of the vocab, and the raw `tokenizer.chat_template`. Takes an optional file name. |
 | [`lmtps`](lmtps) | Measures tokens/sec for the active model on a default prompt. `lmtps -all` benchmarks every model in the catalog; trailing args are joined into a custom prompt. |
+| [`lmserve`](lmserve) | Starts the HTTP server for the active model, or for the unique model matching a fragment (`lmserve decider`). Serves decisions when the GGUF has a readout beside it. |
+| [`lmconvert`](lmconvert) | Converts an already downloaded Hugging Face Gemma 4 checkpoint to GGUF in `models.directory`: lightmetal writes the bf16 GGUF itself (a port of llama.cpp's Gemma 4 converter) and quantizes it in-process through `libllama` (default `Q8_0`). No Python, no llama.cpp checkout, no `llama-quantize` binary. For a decider checkpoint it places the companions beside the GGUF. Other architectures are refused. `-dry` prints the plan. |
 
 ```
 $ lmprompt
@@ -226,15 +326,20 @@ Mac Studio M3 Ultra, 128 GB unified memory:
 ```mermaid
 flowchart TD
     CLI["lightmetal CLI<br/>App.java (Java 25)"]
-    HTTP["lm.http.boundary.HttpAPI<br/>/v1/messages · /v1/chat/completions (SSE) · /v1/models · /api/v1/models"]
+    HTTP["lm.http.boundary.HttpAPI<br/>/v1/messages · /v1/chat/completions (SSE) · /v1/models<br/>decider: /v1/systemone · /health"]
     SPI["lm.generation.boundary.LightMetalText · LightMetalChat<br/>ServiceLoader&lt;BinaryOperator · UnaryOperator&gt;"]
+    DSPI["lm.decision.boundary.LightMetalDecision<br/>ServiceLoader&lt;Function&gt;"]
     LM["lm.generation.boundary.LightMetal<br/>load · generate : Stream&lt;Token&gt;"]
+    Decider["lm.decision.boundary.Decider<br/>load · decide : state + questions → answers"]
     Model["lm.backend.control.Model<br/>FFM → libllama.dylib"]
-    Context["lm.backend.control.Context<br/>tokenize · decode · sample"]
+    Context["lm.backend.control.Context<br/>tokenize · decode · sample · encode"]
     CLI --> LM
     HTTP --> LM
+    HTTP --> Decider
     SPI --> LM
+    DSPI --> Decider
     LM --> Model
+    Decider --> Model
     Model --> Context
 ```
 
@@ -296,7 +401,7 @@ All optional — defaults shown.
 
 | Property | CLI flag | Default | Effect |
 |---|---|---|---|
-| `serve` | `-serve` | `false` | Start `/v1/messages` + `/v1/chat/completions` instead of one-shot generation. |
+| `serve` | `-serve` | `false` | Start `/v1/messages` + `/v1/chat/completions` instead of one-shot generation — or `/v1/systemone` when the model is a [decider](#strands-decider). |
 | `port` | `-port` | `8080` | HTTP listen port. |
 
 ### Chat template
@@ -356,6 +461,12 @@ registered so the model resolves explicitly rather than falling through a name f
 |---|---|---|
 | `context.length` | `32768` | KV cache size in tokens. Memory scales linearly. The GGUF's full context (e.g. 262144 for gemma-4) is intentionally NOT auto-applied — that's what the model supports, not what fits your RAM. Raise it explicitly when you need it. |
 | `context.batch.size` | `2048` | `n_ubatch` — physical decode chunk size. |
+
+### Decider
+
+| Property | Default | Effect |
+|---|---|---|
+| `decision.context.length` | `8192` | Decoding session of a [decider](#strands-decider), in tokens. The state plus one question must fit it whole — the v2 bidirectional pass cannot be split into batches — so it also sizes the batch; longer prompts are refused naming the limit. Independent of `context.length`. |
 
 ### Debugging
 

@@ -14,12 +14,12 @@ import lm.logging.control.Log;
 
 // Requantizes a GGUF through libllama's llama_model_quantize — what the llama-quantize tool
 // wraps — so no external binary is involved.
-public final class Quantizer {
+public interface Quantizer {
 
     // llama.h's `enum llama_ftype` by the names llama-quantize accepts. The values are also
     // written into GGUFs as general.file_type, so they are stable. Types that are only usable
     // with an importance matrix (IQ1, IQ2, Q2_K_S) are left out.
-    static final Map<String, Integer> FILE_TYPES = Map.ofEntries(
+    Map<String, Integer> FILE_TYPES = Map.ofEntries(
             Map.entry("F32", 0), Map.entry("F16", 1), Map.entry("BF16", 32),
             Map.entry("Q4_0", 2), Map.entry("Q4_1", 3), Map.entry("Q5_0", 8), Map.entry("Q5_1", 9),
             Map.entry("Q8_0", 7),
@@ -32,20 +32,17 @@ public final class Quantizer {
             Map.entry("IQ4_NL", 25), Map.entry("IQ4_XS", 30),
             Map.entry("TQ1_0", 36), Map.entry("TQ2_0", 37));
 
-    private Quantizer() {
-    }
-
-    public static boolean supports(String type) {
+    static boolean supports(String type) {
         return fileType(type).isPresent();
     }
 
-    public static String supportedTypes() {
+    static String supportedTypes() {
         return String.join(", ", new TreeSet<>(FILE_TYPES.keySet()));
     }
 
     // thread count and everything else stay at llama.cpp's defaults, as with a bare
     // `llama-quantize <input> <output> <type>`
-    public static void quantize(Path input, Path output, String type) {
+    static void quantize(Path input, Path output, String type) {
         var fileType = fileType(type).orElseThrow(() -> new IllegalArgumentException(
                 "unknown quantization '" + type + "', supported: " + supportedTypes()));
         Model.ensureBackendInit();

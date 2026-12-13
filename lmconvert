@@ -1,0 +1,291 @@
+#!/usr/bin/env -S java --source 25 -cp ./zbo/lightmetal.jar:./lightmetal.jar
+
+import module java.base;
+
+import lm.catalog.boundary.ModelCatalog;
+import lm.configuration.control.ZCfg;
+import lm.conversion.boundary.Converter;
+import lm.inspection.boundary.Inspector;
+
+// Turns an already downloaded Hugging Face Gemma 4 checkpoint into a GGUF in the models
+// directory: lightmetal converts it to bf16 itself and quantizes in-process through libllama —
+// no Python, no llama.cpp checkout, no external tool. A Strands Decider checkpoint
+// (readout.safetensors beside the weights) gets its readout and decision config placed beside
+// the GGUF under the GGUF's base name, which is how lightmetal recognises a decider.
+
+interface Boundary {
+
+    String NAME = MethodHandles.lookup().lookupClass().getEnclosingClass().getName();
+    String VERSION = "2026-12-12.1";
+
+    static void convert(List<String> args) throws Exception {
+        IO.println(NAME + " " + VERSION);
+        if (args.isEmpty() || args.contains("-help")) {
+            usage();
+            return;
+        }
+        if (args.contains("-version")) {
+            return;
+        }
+        ZCfg.load("lightmetal");
+        var invocation = Entity.Invocation.parse(args);
+        var checkpoint = Entity.Checkpoint.at(invocation.checkpoint());
+        var plan = Entity.Plan.of(checkpoint, invocation);
+        plan.describe().forEach(IO::println);
+        if (invocation.dry()) {
+            IO.println("(dry run, nothing executed)");
+            return;
+        }
+        Control.convertToBf16(plan);
+        Control.quantize(plan);
+        Control.placeCompanions(plan);
+        Control.probe(plan.output());
+        IO.println();
+        IO.println("serve with: ./lmserve " + plan.base());
+    }
+
+    static void usage() {
+        IO.println("""
+                Usage: %s <checkpoint-dir> [options]
+
+                Converts a downloaded Hugging Face Gemma 4 checkpoint to GGUF in
+                models.directory and quantizes it through libllama. No download, no Python,
+                no llama.cpp checkout.
+
+                Options:
+                  -quant <type>   quantization (default: Q8_0; bf16 keeps the converter output)
+                  -name <base>    GGUF base name (default: the checkpoint directory name)
+                  -keep-bf16      keep the intermediate bf16 GGUF after quantizing
+                  -force          redo steps whose output already exists
+                  -dry            print the plan, run nothing
+                  -help           show this help
+                  -version        show version
+
+                A decider checkpoint (readout.safetensors present) ends up as
+                  <base>-<quant>.gguf, <base>-<quant>.readout.safetensors and
+                  <base>-<quant>.decision_config.json, side by side.
+                """.formatted(NAME));
+    }
+
+    static void fail(String message) {
+        System.err.println(NAME + ": " + message);
+        System.exit(1);
+    }
+}
+
+interface Control {
+
+    static void convertToBf16(Entity.Plan plan) throws Exception {
+        if (Files.exists(plan.output()) && !plan.force()) {
+            IO.println("[convert] " + plan.output().getFileName() + " exists, skipping (use -force to redo)");
+            return;
+        }
+        if (Files.exists(plan.bf16()) && !plan.force()) {
+            IO.println("[convert] " + plan.bf16().getFileName() + " exists, skipping (use -force to redo)");
+            return;
+        }
+        Files.createDirectories(plan.bf16().getParent());
+        IO.println("[convert] " + plan.checkpoint().dir() + " -> " + plan.bf16());
+        try {
+            var conversion = Converter.convert(plan.checkpoint().dir(), plan.bf16(), new Progress());
+            IO.println("\r[convert] %d tensors, %,d MB".formatted(conversion.tensors(), conversion.bytes() >> 20));
+        } catch (IllegalStateException | IllegalArgumentException | UncheckedIOException e) {
+            Boundary.fail(e.getMessage());
+        }
+    }
+
+    static void quantize(Entity.Plan plan) throws Exception {
+        if (!plan.quantizes()) return;
+        if (Files.exists(plan.output()) && !plan.force()) {
+            IO.println("[quantize] " + plan.output().getFileName() + " exists, skipping (use -force to redo)");
+        } else {
+            IO.println("[quantize] " + plan.quant() + " -> " + plan.output());
+            try {
+                Converter.quantize(plan.bf16(), plan.output(), plan.quant());
+            } catch (IllegalStateException e) {
+                Boundary.fail(e.getMessage());
+            }
+        }
+        if (!plan.keepBf16() && Files.deleteIfExists(plan.bf16())) {
+            IO.println("[cleanup] removed " + plan.bf16().getFileName());
+        }
+    }
+
+    static void placeCompanions(Entity.Plan plan) throws IOException {
+        var checkpoint = plan.checkpoint();
+        if (checkpoint.readout().isEmpty()) {
+            IO.println("[companions] no readout.safetensors — a generator, nothing to place");
+            return;
+        }
+        copy(checkpoint.readout().get(), plan.readout());
+        if (checkpoint.config().isPresent()) {
+            copy(checkpoint.config().get(), plan.config());
+        } else {
+            IO.println("[companions] no decision_config.json — lightmetal applies the published v2 values");
+        }
+    }
+
+    static void probe(Path gguf) {
+        var meta = Inspector.inspect(gguf);
+        var arch = meta.architecture().orElse("?");
+        IO.println();
+        IO.println("[probe] " + gguf.getFileName());
+        IO.println("  name:            " + meta.name().orElse("?"));
+        IO.println("  arch:            " + arch);
+        IO.println("  context_length:  " + (meta.contextLength().isPresent() ? meta.contextLength().getAsLong() : "?"));
+        IO.println("  sliding_window:  " + meta.get(arch + ".attention.sliding_window").map(String::valueOf).orElse("<absent>"));
+        IO.println("  vocab:           " + (meta.kvs().get("tokenizer.ggml.tokens") instanceof Object[] t ? t.length : "?"));
+    }
+
+    static void copy(Path from, Path to) throws IOException {
+        IO.println("[companions] " + from.getFileName() + " -> " + to.getFileName());
+        Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    // rewrites one line with the share of tensor bytes written
+    final class Progress implements BiConsumer<Long, Long> {
+
+        long shown = -1;
+
+        @Override
+        public void accept(Long done, Long total) {
+            var percent = total == 0 ? 100 : done * 100 / total;
+            if (percent == shown) return;
+            shown = percent;
+            IO.print("\r[convert] " + percent + "%");
+        }
+    }
+}
+
+interface Entity {
+
+    record Invocation(Path checkpoint, String quant, String name, boolean keepBf16, boolean force, boolean dry) {
+
+        static final String DEFAULT_QUANT = "Q8_0";
+
+        static Invocation parse(List<String> args) {
+            Path checkpoint = null;
+            var quant = DEFAULT_QUANT;
+            String name = null;
+            var keepBf16 = false;
+            var force = false;
+            var dry = false;
+            for (var i = 0; i < args.size(); i++) {
+                var arg = args.get(i);
+                switch (arg) {
+                    case "-quant" -> quant = value(args, ++i, arg);
+                    case "-name" -> name = value(args, ++i, arg);
+                    case "-keep-bf16" -> keepBf16 = true;
+                    case "-force" -> force = true;
+                    case "-dry" -> dry = true;
+                    default -> {
+                        if (arg.startsWith("-")) Boundary.fail("unknown option " + arg);
+                        if (checkpoint != null) Boundary.fail("one checkpoint directory at a time: " + checkpoint + " and " + arg);
+                        checkpoint = Path.of(arg);
+                    }
+                }
+            }
+            if (checkpoint == null) Boundary.fail("missing <checkpoint-dir>");
+            return new Invocation(checkpoint, quant, name, keepBf16, force, dry);
+        }
+
+        static String value(List<String> args, int index, String option) {
+            if (index >= args.size()) Boundary.fail("missing value for " + option);
+            return args.get(index);
+        }
+    }
+
+    // a downloaded checkpoint: weights plus config, and for a decider its two companions
+    record Checkpoint(Path dir, String architecture, Optional<Path> readout, Optional<Path> config) {
+
+        static final String READOUT = "readout.safetensors";
+        static final String CONFIG = "decision_config.json";
+
+        static Checkpoint at(Path dir) throws IOException {
+            var absolute = dir.toAbsolutePath().normalize();
+            if (!Files.isDirectory(absolute)) Boundary.fail("not a directory: " + absolute);
+            if (!Files.isRegularFile(absolute.resolve("config.json"))) Boundary.fail("no config.json in " + absolute);
+            try (var files = Files.list(absolute)) {
+                var weights = files.map(p -> p.getFileName().toString())
+                        .filter(n -> n.startsWith("model") && n.endsWith(".safetensors"))
+                        .count();
+                if (weights == 0) Boundary.fail("no weight parts (model*.safetensors) in " + absolute);
+            }
+            return new Checkpoint(absolute, architecture(absolute), present(absolute, READOUT), present(absolute, CONFIG));
+        }
+
+        static String architecture(Path dir) {
+            try {
+                return Converter.architecture(dir);
+            } catch (IllegalStateException | IllegalArgumentException | UncheckedIOException e) {
+                Boundary.fail(e.getMessage());
+                return null;
+            }
+        }
+
+        boolean isDecider() {
+            return readout.isPresent();
+        }
+
+        static Optional<Path> present(Path dir, String name) {
+            var file = dir.resolve(name);
+            return Files.isRegularFile(file) ? Optional.of(file) : Optional.empty();
+        }
+    }
+
+    // every path of one conversion, fixed before anything runs
+    record Plan(Checkpoint checkpoint, String base, String quant, Path bf16, Path output,
+                boolean keepBf16, boolean force) {
+
+        static Plan of(Checkpoint checkpoint, Invocation invocation) {
+            var base = invocation.name() != null ? invocation.name() : checkpoint.dir().getFileName().toString();
+            var quant = invocation.quant();
+            if (quantizes(quant) && !Converter.quantizes(quant)) {
+                Boundary.fail("unknown quantization " + quant + ", supported: " + Converter.quantizations());
+            }
+            var bf16 = ModelCatalog.resolve(base + "-bf16.gguf").toAbsolutePath();
+            var output = quantizes(quant) ? ModelCatalog.resolve(base + "-" + quant + ".gguf").toAbsolutePath() : bf16;
+            return new Plan(checkpoint, base, quant, bf16, output,
+                    invocation.keepBf16() || !quantizes(quant), invocation.force());
+        }
+
+        static boolean quantizes(String quant) {
+            return !quant.equalsIgnoreCase("bf16");
+        }
+
+        boolean quantizes() {
+            return quantizes(quant);
+        }
+
+        String outputBase() {
+            var name = output.getFileName().toString();
+            return name.substring(0, name.length() - ".gguf".length());
+        }
+
+        Path readout() {
+            return output.resolveSibling(outputBase() + ".readout.safetensors");
+        }
+
+        Path config() {
+            return output.resolveSibling(outputBase() + ".decision_config.json");
+        }
+
+        List<String> describe() {
+            var lines = new ArrayList<String>();
+            lines.add("checkpoint:  " + checkpoint.dir() + (checkpoint.isDecider() ? "  (decider)" : "  (generator)"));
+            lines.add("arch:        " + checkpoint.architecture());
+            lines.add("output:      " + output);
+            if (checkpoint.isDecider()) {
+                lines.add("readout:     " + readout());
+                lines.add("config:      " + (checkpoint.config().isPresent() ? config() : "<none in checkpoint, built-in v2 values>"));
+            }
+            lines.add("  convert  " + checkpoint.dir().getFileName() + " -> " + bf16.getFileName() + " (bf16, in-process)");
+            if (quantizes()) lines.add("  quantize " + bf16.getFileName() + " -> " + output.getFileName() + " (" + quant + ", libllama in-process)");
+            return lines;
+        }
+    }
+}
+
+void main(String... args) throws Exception {
+    Boundary.convert(List.of(args));
+}

@@ -19,6 +19,8 @@
 /// - `decision` may call `backend`, `tokenization`, `catalog`, `inspection`,
 ///   and `configuration`; never `generation`, `prompting`, or `sampling`.
 ///   `http` may call `decision` to serve it.
+/// - `conversion` may call `backend` to quantize; nothing calls
+///   `conversion` but the `lmconvert` script.
 ///
 /// ## System invariants
 ///
