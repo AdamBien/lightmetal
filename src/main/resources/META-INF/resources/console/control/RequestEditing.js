@@ -1,6 +1,11 @@
 import { createAction } from "@reduxjs/toolkit";
 import store from "../../store.js";
 
+export const exampleLoadedAction = createAction("exampleLoadedAction");
+export const exampleLoaded = _ => {
+    store.dispatch(exampleLoadedAction());
+};
+
 export const stateChangedAction = createAction("stateChangedAction");
 /** @param {string} text */
 export const stateChanged = text => {

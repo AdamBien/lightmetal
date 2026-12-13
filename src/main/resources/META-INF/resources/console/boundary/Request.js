@@ -3,7 +3,7 @@ import { html, nothing } from "lit-html";
 import {
     levelAdded, levelChanged, levelRemoved,
     optionAdded, optionChanged, optionRemoved,
-    questionAdded, questionChanged, questionRemoved, questionTypeChanged,
+    exampleLoaded, questionAdded, questionChanged, questionRemoved, questionTypeChanged,
     stateChanged
 } from "../control/RequestEditing.js";
 import { copyRequest, submitRequest } from "../control/Submission.js";
@@ -90,6 +90,7 @@ class Request extends BElement {
         return html`
         <form @submit="${submit}">
             <h2>Request</h2>
+            <button type="button" ?disabled="${pending}" @click="${exampleLoaded}">Load the Java example</button>
             <label>State
                 <textarea name="state" rows="6" .value="${state}"
                     @input="${({ target: { value } }) => stateChanged(value)}"></textarea>

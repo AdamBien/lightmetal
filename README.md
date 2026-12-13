@@ -195,7 +195,8 @@ a whole, naming every invalid question.
 ### Console
 
 While a decider is served, `http://localhost:8080/` opens a browser console for
-it: enter a state, add `noul`, `choice` and `score` questions in a form, and
+it. It opens with a one-sentence example; *Load the Java example* replaces it
+with an incident report and one question of each type. Change the state, add `noul`, `choice` and `score` questions in a form, and
 read every answer as a probability bar per option or level, with the input
 tokens and the latency the decider reports. The console sends a request as
 entered — an empty state or a choice with one option reaches the decider — so

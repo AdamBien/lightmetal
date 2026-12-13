@@ -9,6 +9,7 @@
 - `submit-request` — send the request to the decider and show the answers or
   the rejection
 - `copy-request` — copy the current request as a curl command
+- `load-example` — replace the current request with a larger example
 
 ## Requirements
 
@@ -21,8 +22,8 @@
 
 ### R2: Edit a request
 
-- R2.1 — When the console opens, the BC shall show an empty state and no
-  question.
+- R2.1 — When the console opens, the BC shall show a short example request:
+  one sentence as the state and one noul question.
 - R2.2 — When a person adds a question, the BC shall append a noul question
   with an empty name and empty instructions.
 - R2.3 — The BC shall offer a name, a type, and instructions for every
@@ -82,6 +83,14 @@
 - R4.3 — If a question has no name or two questions carry the same name, then
   the BC shall copy nothing and shall name the question.
 
+### R5: Load an example
+
+- R5.1 — When a person loads the Java example, the BC shall replace the state
+  and the questions with a request about a Java application.
+- R5.2 — The BC shall give the Java example one question of each type.
+- R5.3 — When a person loads the Java example, the BC shall remove the answers
+  and the rejection of the previous request.
+
 ## Entities
 
 - Decider, Question, Answer
@@ -101,7 +110,6 @@
 
 - Keeping the state and the questions across a browser reload.
 - A raw view of the response.
-- A prefilled example request.
 - A history of requests, or a comparison of two answers.
 - Editing the request as raw JSON.
 - Reordering questions, options, or levels — remove and add again.

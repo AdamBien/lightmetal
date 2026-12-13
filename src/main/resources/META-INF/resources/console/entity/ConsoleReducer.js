@@ -3,13 +3,14 @@ import { deciderLoadedAction, deciderUnreachableAction } from "../control/Decide
 import {
     levelAddedAction, levelChangedAction, levelRemovedAction,
     optionAddedAction, optionChangedAction, optionRemovedAction,
-    questionAddedAction, questionChangedAction, questionRemovedAction, questionTypeChangedAction,
+    exampleLoadedAction, questionAddedAction, questionChangedAction, questionRemovedAction, questionTypeChangedAction,
     stateChangedAction
 } from "../control/RequestEditing.js";
 import {
     answersArrivedAction, copyRefusedAction, requestCopiedAction, requestFailedAction,
     requestRefusedAction, requestRejectedAction, requestSubmittedAction
 } from "../control/Submission.js";
+import { JAVA_REQUEST, OPENING_REQUEST } from "./ExampleRequest.js";
 
 /**
  * @typedef {Object} Decider
@@ -45,8 +46,8 @@ import {
  */
 const initialState = {
     decider: { status: "unknown", name: "", window: 0 },
-    state: "",
-    questions: [],
+    state: OPENING_REQUEST.state,
+    questions: OPENING_REQUEST.questions,
     pending: false,
     answered: false,
     answers: [],
@@ -80,7 +81,9 @@ export const consoleReducer = createReducer(initialState, (builder) => {
         state.decider = { status: "loaded", name, window };
     }).addCase(deciderUnreachableAction, (state) => {
         state.decider = { status: "unreachable", name: "", window: 0 };
-    }).addCase(stateChangedAction, (state, { payload }) => {
+    }).addCase(exampleLoadedAction, (state) => (
+        { ...withoutOutcome(state), ...structuredClone(JAVA_REQUEST) }
+    )).addCase(stateChangedAction, (state, { payload }) => {
         state.state = payload;
     }).addCase(questionAddedAction, (state) => {
         state.questions.push(newQuestion());

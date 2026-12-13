@@ -14,6 +14,10 @@ const HEALTH = {
 
 const STATE = 'Help! My payouts have been failing for 3 days.';
 
+// the question of the request the console opens with, and the questions of the Java example
+const OPENING_NAMES = ['positive'];
+const JAVA_NAMES = ['urgent', 'cause', 'severity'];
+
 const EXAMPLE_BODY = '{"state":"Help! My payouts have been failing for 3 days.","questions":{'
   + '"urgent":{"type":"noul","instructions":"Does this convey urgency?"},'
   + '"team":{"type":"choice","instructions":"Which team should handle this?",'
@@ -46,10 +50,17 @@ const NOUL_ANSWER = {
   latency_ms: 80,
 };
 
-const openConsole = async (page) => {
+/** Opens the console and, unless the example is wanted, empties the request it opens with. */
+const openConsole = async (page, { keepExample = false } = {}) => {
   await page.route('**/health', route => route.fulfill({ json: HEALTH }));
   await page.goto('/');
   await expect(page.getByText(HEALTH.model)).toBeVisible();
+  if (keepExample) return;
+  await page.getByLabel('State').fill('');
+  for (const _ of OPENING_NAMES) {
+    await page.getByRole('button', { name: 'Remove question 1', exact: true }).click();
+  }
+  await expect(question(page, 1)).toHaveCount(0);
 };
 
 /** Stubs the decision resource; returns the bodies of the requests it received. */
@@ -155,13 +166,18 @@ test.describe('R1: show the decider', () => {
 });
 
 test.describe('R2: edit a request', () => {
-  test.beforeEach(async ({ page }) => {
-    await openConsole(page);
+  test('R2.1 — opens with one sentence as the state and one noul question', async ({ page }) => {
+    await openConsole(page, { keepExample: true });
+    await expect(page.getByLabel('State')).toHaveValue('Java is a great programming language.');
+    const group = question(page, 1);
+    await expect(group.getByLabel('Name', { exact: true })).toHaveValue('positive');
+    await expect(group.getByLabel('Type')).toHaveValue('noul');
+    await expect(group.getByLabel('Instructions')).toHaveValue('Is this statement positive?');
+    await expect(question(page, 2)).toHaveCount(0);
   });
 
-  test('R2.1 — opens with an empty state and no question', async ({ page }) => {
-    await expect(page.getByLabel('State')).toHaveValue('');
-    await expect(question(page, 1)).toHaveCount(0);
+  test.beforeEach(async ({ page }, testInfo) => {
+    if (!testInfo.title.startsWith('R2.1 ')) await openConsole(page);
   });
 
   test('R2.2 — appends an empty noul question', async ({ page }) => {
@@ -395,6 +411,49 @@ test.describe('R3: submit a request', () => {
       await addQuestion(page, 1, { name: 'urgent' });
       await decide(page);
       await expect(page.getByRole('region', { name: 'Failure' }).getByRole('alert')).toHaveText(message);
+    });
+  }
+});
+
+test.describe('R5: load an example', () => {
+  const loadJavaExample = page => page.getByRole('button', { name: 'Load the Java example' }).click();
+
+  test('R5.1 — replaces the state and the questions with a request about a Java application', async ({ page }) => {
+    await openConsole(page, { keepExample: true });
+    await addQuestion(page, 2, { name: 'mine' });
+    await loadJavaExample(page);
+    await expect(page.getByLabel('State')).toHaveValue(/Java 25 order service .*OutOfMemoryError/);
+    for (const [index, name] of JAVA_NAMES.entries()) {
+      await expect(question(page, index + 1).getByLabel('Name', { exact: true })).toHaveValue(name);
+    }
+    await expect(question(page, JAVA_NAMES.length + 1)).toHaveCount(0);
+  });
+
+  test('R5.2 — gives the Java example one question of each type', async ({ page }) => {
+    await openConsole(page, { keepExample: true });
+    const bodies = await stubDecision(page);
+    await loadJavaExample(page);
+    await decide(page);
+    await expect.poll(() => bodies.length).toBe(1);
+    const { questions } = JSON.parse(bodies[0]);
+    expect(Object.entries(questions).map(([name, { type }]) => [name, type]))
+      .toEqual([['urgent', 'noul'], ['cause', 'choice'], ['severity', 'score']]);
+    expect(Object.keys(questions.cause.criteria)).toEqual(['memory-leak', 'configuration', 'concurrency']);
+    expect(questions.severity.criteria).toEqual(['cosmetic', 'degraded', 'outage']);
+  });
+
+  const previousOutcomes = [
+    { outcome: 'answers', stub: {}, region: 'Answers' },
+    { outcome: 'rejection', stub: { status: 422, json: { detail: 'state must not be empty' } }, region: 'Rejection' },
+  ];
+  for (const { outcome, stub, region } of previousOutcomes) {
+    test(`R5.3 — removes the ${outcome} of the previous request`, async ({ page }) => {
+      await openConsole(page, { keepExample: true });
+      await stubDecision(page, stub);
+      await decide(page);
+      await expect(page.getByRole('region', { name: region, exact: true })).toBeVisible();
+      await loadJavaExample(page);
+      await expect(page.getByRole('region', { name: region, exact: true })).toHaveCount(0);
     });
   }
 });
