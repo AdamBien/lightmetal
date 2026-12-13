@@ -142,7 +142,9 @@ models/strands-decider-12B-gemma4-v2-2611-Q8_0.decision_config.json  # optional
 The readout is the checkpoint's `readout.safetensors` renamed; the config
 carries the temperature and soft-cap (built-in v2 values apply when absent).
 No GGUF of a v2 decider is published, so the decoder is converted from the
-Hugging Face checkpoint like any Gemma 4 model — [`lmconvert`](lmconvert) does
+Hugging Face checkpoint (e.g.
+[StrandsAgents/strands-decider-12B-gemma4-v2-2611](https://huggingface.co/StrandsAgents/strands-decider-12B-gemma4-v2-2611))
+like any Gemma 4 model — [`lmconvert`](lmconvert) does
 that inside the JVM (no Python, no llama.cpp checkout) and places the
 companions:
 
