@@ -13,6 +13,7 @@ import lm.decision.boundary.Decider;
 import lm.decision.control.Companion;
 import lm.generation.boundary.LightMetal;
 import lm.http.control.ChatCompletionsHandler;
+import lm.http.control.ConsoleHandler;
 import lm.http.control.HealthHandler;
 import lm.http.control.MessagesHandler;
 import lm.http.control.ModelsHandler;
@@ -74,6 +75,7 @@ public final class HttpAPI implements AutoCloseable {
         Log.success("[lightmetal deciding with %s on %s]".formatted(decider.name(), base));
         Log.system("  Strands Decider   : POST " + base + "/v1/systemone  (also /invocations)");
         Log.system("  Health            : GET  " + base + "/health  (also /ping)");
+        Log.system("  Console           : " + base + "/");
         try {
             latch.await();
         } catch (InterruptedException e) {
@@ -82,6 +84,7 @@ public final class HttpAPI implements AutoCloseable {
     }
 
     public static HttpAPI start(Decider decider, int port) {
+        var console = ConsoleHandler.configured();
         try {
             var server = HttpServer.create(new InetSocketAddress(port), 0);
             var executor = Executors.newSingleThreadExecutor(r -> {
@@ -95,6 +98,7 @@ public final class HttpAPI implements AutoCloseable {
             server.createContext("/invocations", systemOne);
             server.createContext("/health", health);
             server.createContext("/ping", health);
+            server.createContext("/", console);
             server.setExecutor(executor);
             server.start();
             return new HttpAPI(server, executor);

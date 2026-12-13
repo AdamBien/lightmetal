@@ -155,8 +155,8 @@ companions:
 
 A GGUF with a readout beside it is served as a decider, never as a chat model:
 `-serve` then exposes `POST /v1/systemone` (alias `/invocations`) and
-`GET /health` (alias `/ping`) instead of the chat endpoints. One process is a
-decider or a generator.
+`GET /health` (alias `/ping`) instead of the chat endpoints, plus a
+[console](#console) at `/`. One process is a decider or a generator.
 
 ```
 curl -s http://localhost:8080/v1/systemone \
@@ -192,7 +192,42 @@ must fit `decision.context.length` (default 8192), else the request is refused
 naming the limit (HTTP 422, `{"detail": …}`). Invalid requests are refused as
 a whole, naming every invalid question.
 
-In-process, a third SPI provider returns the same JSON for a local agent:
+### Console
+
+While a decider is served, `http://localhost:8080/` opens a browser console for
+it: enter a state, add `noul`, `choice` and `score` questions in a form, and
+read every answer as a probability bar per option or level, with the input
+tokens and the latency the decider reports. The console sends a request as
+entered — an empty state or a choice with one option reaches the decider — so
+the rejections can be tried as well; only a missing or repeated question name
+is refused, because the request keys questions by name. *Copy as curl* puts the
+current request on the clipboard. A generator does not serve the console.
+The port follows `-port` (default `8080`).
+
+The console is a set of static files (web components, no build step) inside the
+JAR, under [`src/main/resources/META-INF/resources`](src/main/resources/META-INF/resources).
+To work on it, point `console.directory` at that folder; an edit then shows
+after a browser reload, without a rebuild:
+
+```
+java --enable-native-access=ALL-UNNAMED -Dconsole.directory=src/main/resources/META-INF/resources \
+     -jar zbo/lightmetal.jar -model strands-decider-12B-gemma4-v2-2611-Q8_0.gguf -serve
+```
+
+Its browser tests are a Playwright suite in [`tests`](tests) that stubs the
+decider and needs no model. They start [`zws`](https://github.com/AdamBien/zws)
+on port 3000 (set `ZWS` to the launch command when it is not on the PATH), or
+run against a served decider with `BASE_URL=http://localhost:8080`:
+
+```
+cd tests
+npm install && npx playwright install
+npx playwright test
+```
+
+### In-process
+
+A third SPI provider returns the same JSON for a local agent:
 
 ```java
 import java.util.ServiceLoader;
@@ -328,7 +363,8 @@ Mac Studio M3 Ultra, 128 GB unified memory:
 ```mermaid
 flowchart TD
     CLI["lightmetal CLI<br/>App.java (Java 25)"]
-    HTTP["lm.http.boundary.HttpAPI<br/>/v1/messages · /v1/chat/completions (SSE) · /v1/models<br/>decider: /v1/systemone · /health"]
+    HTTP["lm.http.boundary.HttpAPI<br/>/v1/messages · /v1/chat/completions (SSE) · /v1/models<br/>decider: /v1/systemone · /health · console files"]
+    Console["console (browser)<br/>web components served from the JAR"]
     SPI["lm.generation.boundary.LightMetalText · LightMetalChat<br/>ServiceLoader&lt;BinaryOperator · UnaryOperator&gt;"]
     DSPI["lm.decision.boundary.LightMetalDecision<br/>ServiceLoader&lt;Function&gt;"]
     LM["lm.generation.boundary.LightMetal<br/>load · generate : Stream&lt;Token&gt;"]
@@ -336,6 +372,7 @@ flowchart TD
     Model["lm.backend.control.Model<br/>FFM → libllama.dylib"]
     Context["lm.backend.control.Context<br/>tokenize · decode · sample · encode"]
     CLI --> LM
+    Console --> HTTP
     HTTP --> LM
     HTTP --> Decider
     SPI --> LM
@@ -403,7 +440,7 @@ All optional — defaults shown.
 
 | Property | CLI flag | Default | Effect |
 |---|---|---|---|
-| `serve` | `-serve` | `false` | Start `/v1/messages` + `/v1/chat/completions` instead of one-shot generation — or `/v1/systemone` when the model is a [decider](#strands-decider). |
+| `serve` | `-serve` | `false` | Start `/v1/messages` + `/v1/chat/completions` instead of one-shot generation — or `/v1/systemone` and the [console](#console) when the model is a [decider](#strands-decider). |
 | `port` | `-port` | `8080` | HTTP listen port. |
 
 ### Chat template
@@ -469,6 +506,7 @@ registered so the model resolves explicitly rather than falling through a name f
 | Property | Default | Effect |
 |---|---|---|
 | `decision.context.length` | `8192` | Decoding session of a [decider](#strands-decider), in tokens. The state plus one question must fit it whole — the v2 bidirectional pass cannot be split into batches — so it also sizes the batch; longer prompts are refused naming the limit. Independent of `context.length`. |
+| `console.directory` | _(unset)_ | Folder the [console](#console) is served from instead of the JAR. The server refuses to start when the folder does not exist. |
 
 ### Debugging
 
