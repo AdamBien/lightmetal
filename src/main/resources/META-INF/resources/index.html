@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>lightmetal console</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "lit-html": "/libs/lit-html.js",
+      "@reduxjs/toolkit": "/reduction.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#console">Skip to the request</a>
+  <header>
+    <h1>lightmetal console</h1>
+  </header>
+  <main id="console">
+    <b-console></b-console>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
