@@ -63,6 +63,53 @@
 /// - R4.3 — If the listing is requested with a method other than GET, then
 ///   the BC shall reject it as method-not-allowed.
 ///
+/// ### R5: Decider resources
+///
+/// - R5.1 — While a decider is loaded, when the front-end starts, the BC
+///   shall serve the decision, health, and console resources and report the
+///   bound port.
+/// - R5.2 — While a decider is loaded, the BC shall not serve the messages,
+///   chat-completions, and model-listing resources. _(why: a process is a
+///   decider or a generator, never both — system decision D1)_
+/// - R5.3 — When a valid decision request arrives, the BC shall respond with
+///   the answers in the Strands Decider shape. _(why: decision BC, D1)_
+/// - R5.4 — The BC shall serve the decision resource under the Strands
+///   path and under the invocations alias.
+/// - R5.5 — If a decision request is not a POST, then the BC shall reject it
+///   as method-not-allowed.
+/// - R5.6 — If the decision BC refuses a request, then the BC shall reject
+///   it as unprocessable, with the reason of the refusal under `detail`.
+/// - R5.7 — If the body of a decision request is not valid JSON, then the BC
+///   shall reject it as unprocessable, with the reason under `detail`.
+/// - R5.8 — If a decision fails after the request is accepted, then the BC
+///   shall report a server error, with the reason under `detail`.
+/// - R5.9 — When health is requested, the BC shall report the status, the
+///   name of the loaded decider, and its context window.
+/// - R5.10 — The BC shall serve the health resource under the health path
+///   and under the ping alias.
+/// - R5.11 — If health is requested with a method other than GET, then the
+///   BC shall reject it as method-not-allowed.
+///
+/// ### R6: Console files
+///
+/// - R6.1 — While a decider is loaded, when the root address is requested,
+///   the BC shall return the entry document of the console.
+/// - R6.2 — While a decider is loaded, when a console file is requested, the
+///   BC shall return it with the media type of its kind. _(why: a browser
+///   refuses a script module without a script media type)_
+/// - R6.3 — If the requested file is not part of the console, then the BC
+///   shall reject the request as not-found.
+/// - R6.4 — If the requested path leaves the console folder, then the BC
+///   shall reject the request as not-found.
+/// - R6.5 — If a console file is requested with a method other than GET,
+///   then the BC shall reject the request as method-not-allowed.
+/// - R6.6 — While a generator is loaded, the BC shall not serve the console.
+/// - R6.7 — Where a console folder is configured, the BC shall serve the
+///   console files from that folder instead of the JAR. _(why: an edit shows
+///   after a browser reload, without a rebuild)_
+/// - R6.8 — If the configured console folder does not exist, then the BC
+///   shall fail at start, naming the folder.
+///
 /// ## Entities
 ///
 /// - AnthropicMessagesRequest, OpenAIChatRequest

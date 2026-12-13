@@ -21,6 +21,8 @@
 ///   `http` may call `decision` to serve it.
 /// - `conversion` may call `backend` to quantize; nothing calls
 ///   `conversion` but the `lmconvert` script.
+/// - `console` runs in the browser: it reaches the decider only through the
+///   decision and health resources of `http`, and `http` serves its files.
 ///
 /// ## System invariants
 ///
@@ -65,9 +67,19 @@
 ///   _(why: a decider has no chat template, and a parallel registry would
 ///   split family resolution; rejected: a second family registry for
 ///   deciders)_
+/// - D3 — The console ships in the JAR and lightmetal serves it. _(why: one
+///   artifact, one address, no cross-origin access; rejected: a separate
+///   frontend that calls the decider across origins)_
+/// - D4 — The console sources live in
+///   `src/main/resources/META-INF/resources`. _(why: the established place
+///   for web content in a JAR, packaged by `zb` unchanged; rejected:
+///   `src/main/resources/app`; a top-level `app/src`)_
 ///
 /// ## Stack
 ///
 /// - java-cli-app · base package `lm` · built with `zb`, verified by the
 ///   `zunit` post-build hook
+/// - web-components · BC `console` · source root
+///   `src/main/resources/META-INF/resources` · verified by the browser
+///   suite of `/web-system-tests`
 package lm;
