@@ -6,7 +6,6 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import lm.backend.ffm.llama_h.llama_model_params;
 import lm.configuration.entity.ContextParams;
@@ -14,7 +13,7 @@ import lm.logging.control.Log;
 
 public final class Model implements AutoCloseable {
 
-    private static final AtomicBoolean INITIALIZED = new AtomicBoolean();
+    static boolean initialized;
 
     private final Arena modelArena = Arena.ofShared();
     final MemorySegment handle;
@@ -74,12 +73,14 @@ public final class Model implements AutoCloseable {
         Log.debug("[chat_template]\n" + tmpl + "\n[/chat_template]");
     }
 
-    static void ensureBackendInit() {
-        if (INITIALIZED.compareAndSet(false, true)) {
-            LlamaLog.install();
-            llama_backend_init();
-            Runtime.getRuntime().addShutdownHook(new Thread(Model::shutdown));
-        }
+    // locked for the whole initialisation: a chat and a decision provider may load their first
+    // models at the same time, and the second must not load before the backend is ready
+    static synchronized void ensureBackendInit() {
+        if (initialized) return;
+        LlamaLog.install();
+        llama_backend_init();
+        Runtime.getRuntime().addShutdownHook(new Thread(Model::shutdown));
+        initialized = true;
     }
 
     private static void shutdown() {

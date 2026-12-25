@@ -156,7 +156,7 @@ companions:
 A GGUF with a readout beside it is served as a decider, never as a chat model:
 `-serve` then exposes `POST /v1/systemone` (alias `/invocations`) and
 `GET /health` (alias `/ping`) instead of the chat endpoints, plus a
-[console](#console) at `/`. One process is a decider or a generator.
+[console](#console) at `/`. A server is a decider or a generator.
 
 ```
 curl -s http://localhost:8080/v1/systemone \
@@ -272,6 +272,13 @@ The `model` field names the GGUF inside `models.directory` and falls back to
 `model=…` in `app.properties`; the protocol's placeholder
 `strands-decider-latest` counts as absent. The first call loads the decider,
 later calls reuse it warm, a different model swaps it.
+
+A host can use `LightMetalDecision` and `LightMetalChat` in the same process, for
+example an agent on a local chat model with the decider as a tool. Each provider
+keeps its own model loaded, so both must fit in memory. Name the decider in the
+request's `model` field, because `model=…` in `app.properties` applies to both
+providers. With `decision.encoder=java`, an E2B decider leaves the GPU to the chat
+model. Tested on the CPU; two llama.cpp models at once on Metal are not yet.
 
 Status: the prompt rendering is verified byte for byte against the reference's
 render goldens, the readout math follows the reference's bf16 recipe, and the

@@ -74,8 +74,8 @@
 ///   context window, then the BC shall reject the request, naming the
 ///   context window and the size submitted.
 /// - R3.9 — If no decider is loaded, then the BC shall reject the request,
-///   naming the loaded model. _(why: a process is a decider or a generator,
-///   never both — system decision D1)_
+///   naming the loaded model. _(why: a server serves a decider or a
+///   generator — system decision D5)_
 ///
 /// ### R4: In-process embedding
 ///
@@ -152,7 +152,7 @@
 /// - Transport, request queueing across front-ends, and a client that
 ///   disconnects before the answer — http BC.
 /// - Rejecting a chat or completion against a loaded decider — generation
-///   BC (system decision D1).
+///   BC (system decision D5).
 ///
 /// ## Notes
 ///

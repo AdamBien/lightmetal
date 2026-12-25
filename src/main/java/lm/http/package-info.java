@@ -69,8 +69,8 @@
 ///   shall serve the decision, health, and console resources and report the
 ///   bound port.
 /// - R5.2 — While a decider is loaded, the BC shall not serve the messages,
-///   chat-completions, and model-listing resources. _(why: a process is a
-///   decider or a generator, never both — system decision D1)_
+///   chat-completions, and model-listing resources. _(why: a server
+///   serves a decider or a generator — system decision D5)_
 /// - R5.3 — When a valid decision request arrives, the BC shall respond with
 ///   the answers in the Strands Decider shape. _(why: decision BC, D1)_
 /// - R5.4 — The BC shall serve the decision resource under the Strands

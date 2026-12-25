@@ -60,7 +60,8 @@
 ///
 /// ## Decisions
 ///
-/// - D1 — A process loads one model: a decider or a generator, never both.
+/// - D1 (superseded by D5) — A process loads one model: a decider or a
+///   generator, never both.
 ///   _(why: one native context, one request queue, one `model` setting;
 ///   rejected: a second model setting loading a decider beside a generator)_
 /// - D2 — A model family may bind to a readout instead of a chat template.
@@ -74,6 +75,9 @@
 ///   `src/main/resources/META-INF/resources`. _(why: the established place
 ///   for web content in a JAR, packaged by `zb` unchanged; rejected:
 ///   `src/main/resources/app`; a top-level `app/src`)_
+/// - D5 — A server serves one model: a decider or a generator. In-process, a
+///   host may use one of each. _(why: each embedding provider has its own
+///   model, context and queue; rejected: one model per process)_
 ///
 /// ## Stack
 ///
