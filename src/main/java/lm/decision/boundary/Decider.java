@@ -9,6 +9,8 @@ import lm.decision.control.Codes;
 import lm.decision.control.Companion;
 import lm.decision.control.DecisionConfig;
 import lm.decision.control.DecisionEngine;
+import lm.decision.control.Encoder;
+import lm.decision.control.JavaEncoder;
 import lm.decision.control.NativeEncoder;
 import lm.decision.control.Readout;
 import lm.decision.entity.Decision;
@@ -22,6 +24,9 @@ import lm.logging.control.Log;
 public final class Decider implements AutoCloseable {
 
     public static final String CONTEXT_LENGTH = "decision.context.length";
+    public static final String ENCODER = "decision.encoder";
+    static final String NATIVE = "native";
+    static final String JAVA = "java";
     static final int DEFAULT_CONTEXT_LENGTH = 8192;
     static final long NO_SLIDING_WINDOW = 1_000_000_000L;
 
@@ -44,14 +49,29 @@ public final class Decider implements AutoCloseable {
         var metadata = metadata(gguf);
         var name = metadata.name().orElse(Companion.base(gguf));
         var arch = metadata.architecture().orElse("gemma4");
+        var choice = ZCfg.string(ENCODER, NATIVE);
         Log.system("[decider] " + name + ": readout " + readout.codes() + "x" + readout.hiddenSize()
-                + ", temperature " + config.temperature() + ", soft-cap " + config.softcap());
-        // the v2 recipe attends without Gemma 4's sliding window on every layer
-        var model = new Model(gguf, Map.of(arch + ".attention.sliding_window", NO_SLIDING_WINDOW));
+                + ", temperature " + config.temperature() + ", soft-cap " + config.softcap() + ", encoder " + choice);
         var window = ZCfg.integer(CONTEXT_LENGTH, DEFAULT_CONTEXT_LENGTH);
-        var encoder = new NativeEncoder(model, model.newContext(new ContextParams(window, window)));
+        return switch (choice) {
+            case NATIVE -> {
+                // the v2 recipe attends without Gemma 4's sliding window on every layer
+                var model = new Model(gguf, Map.of(arch + ".attention.sliding_window", NO_SLIDING_WINDOW));
+                var encoder = new NativeEncoder(model, model.newContext(new ContextParams(window, window)));
+                yield decider(name, encoder, encoder::piece, readout, config);
+            }
+            case JAVA -> {
+                var encoder = JavaEncoder.load(gguf, window);
+                yield decider(name, encoder, encoder::piece, readout, config);
+            }
+            default -> throw new IllegalStateException(
+                    ENCODER + " is '" + choice + "', expected " + NATIVE + " or " + JAVA);
+        };
+    }
+
+    static Decider decider(String name, Encoder encoder, IntFunction<String> pieces, Readout readout, DecisionConfig config) {
         try {
-            verifyVocabulary(encoder);
+            verifyVocabulary(encoder, pieces);
             var engine = new DecisionEngine(name, encoder, readout, config);
             Log.progressDone();
             return new Decider(engine);
@@ -80,10 +100,10 @@ public final class Decider implements AutoCloseable {
 
     // the prompt and the readout assume Gemma 4's vocabulary: the control ids and one token
     // per answer code
-    static void verifyVocabulary(NativeEncoder encoder) {
+    static void verifyVocabulary(Encoder encoder, IntFunction<String> pieces) {
         var controls = Map.of(Codes.BOS, "<bos>", Codes.TURN_OPEN, "<|turn>", Codes.TURN_CLOSE, "<turn|>");
         controls.forEach((id, expected) -> {
-            var piece = encoder.piece(id);
+            var piece = pieces.apply(id);
             if (!expected.equals(piece)) {
                 throw new IllegalStateException("readout does not fit the decoder: token " + id
                         + " is '" + piece + "', the decider prompt expects '" + expected + "'");

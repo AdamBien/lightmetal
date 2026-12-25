@@ -226,6 +226,32 @@ npm install && npx playwright install
 npx playwright test
 ```
 
+### Without llama.cpp
+
+An E2B decider also runs in plain Java, on the CPU, without `libllama.dylib`
+and without any JVM flag:
+
+```
+java -Ddecision.encoder=java -jar zbo/lightmetal.jar \
+     -model strands-decider-E2B-gemma4-v2-2611-Q8_0.gguf -serve
+```
+
+It reads the same GGUF and companions, in `BF16` or `Q8_0`. The other decider
+sizes and all generators need llama.cpp, and so does `lmconvert` to quantize;
+`BF16` is written without it.
+
+[`test/DeciderConformanceTest.java`](test/DeciderConformanceTest.java) replays a
+checkpoint's `golden_vectors.jsonl` against a converted decider and prints the
+latency, for either encoder:
+
+```
+java -ea -Ddecision.encoder=java -cp zbo/lightmetal.jar test/DeciderConformanceTest.java \
+     models/strands-decider-E2B-gemma4-v2-2611-Q8_0.gguf \
+     ~/hf/strands-decider-E2B-gemma4-v2-2611/golden_vectors.jsonl
+```
+
+With `-Ddecision.encoder=native` it needs `--enable-native-access=ALL-UNNAMED`.
+
 ### In-process
 
 A third SPI provider returns the same JSON for a local agent:
@@ -507,6 +533,7 @@ registered so the model resolves explicitly rather than falling through a name f
 | Property | Default | Effect |
 |---|---|---|
 | `decision.context.length` | `8192` | Decoding session of a [decider](#strands-decider), in tokens. The state plus one question must fit it whole — the v2 bidirectional pass cannot be split into batches — so it also sizes the batch; longer prompts are refused naming the limit. Independent of `context.length`. |
+| `decision.encoder` | `native` | What runs the decoder of a [decider](#strands-decider): `native` is llama.cpp on the GPU, `java` is plain Java on the CPU [without llama.cpp](#without-llamacpp), for E2B deciders only. |
 | `console.directory` | _(unset)_ | Folder the [console](#console) is served from instead of the JAR. The server refuses to start when the folder does not exist. |
 
 ### Debugging

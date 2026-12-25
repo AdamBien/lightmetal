@@ -9,6 +9,12 @@ public interface Encoder extends AutoCloseable {
     // decode the tokens after the kept prefix; the hidden state of the last one
     float[] encode(int[] tokens, boolean bidirectional);
 
+    // decode the tokens after the kept prefix without reading any of them, for a state that only
+    // the questions behind it look at
+    default void remember(int[] tokens) {
+        encode(tokens, true);
+    }
+
     // keep the first `keep` tokens of the sequence, drop the rest
     void truncate(int keep);
 

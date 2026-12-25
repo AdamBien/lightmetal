@@ -63,7 +63,7 @@ public final class DecisionEngine implements AutoCloseable {
         for (var tokens : questionTokens.values()) total += tokens.length;
 
         encoder.reset();
-        encoder.encode(stateTokens, true);
+        encoder.remember(stateTokens);
         var answers = new ArrayList<Answer>(questionTokens.size());
         for (var e : questionTokens.entrySet()) {
             var question = request.questions().get(e.getKey());

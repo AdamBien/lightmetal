@@ -170,6 +170,14 @@
 /// same recipe attends without Gemma 4's sliding window, which the load
 /// switches off through llama.cpp's metadata override.
 ///
+/// `decision.encoder` names what runs the decoder: `native` (the default) is
+/// llama.cpp on the GPU, `java` is a decoder in plain Java on the CPU that
+/// loads no native library. Both read the same GGUF; the Java one runs the E2B
+/// layout in F32, BF16 or Q8_0 and refuses anything else. Its loops hold
+/// activations by feature, then token, because HotSpot vectorizes that shape
+/// by itself — the Vector API is an incubator module, which neither `zb` nor
+/// the manifest of an executable JAR can enable.
+///
 /// The in-process path registers under `META-INF/services/java.util.function.Function`
 /// — not `UnaryOperator`, which the chat embedding owns, so a host taking the
 /// first provider of either descriptor never gets the wrong one.
