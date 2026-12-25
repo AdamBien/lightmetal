@@ -8,6 +8,7 @@ import java.lang.foreign.ValueLayout;
 import java.util.List;
 import java.util.stream.Stream;
 
+import lm.backend.entity.GenerationEvent.Ending;
 import lm.backend.ffm.llama_h.llama_context_params;
 import lm.configuration.entity.ContextParams;
 import lm.configuration.entity.GenerationConfig;
@@ -61,8 +62,14 @@ public final class Context implements AutoCloseable {
     }
 
     public Stream<Token> generate(int[] promptTokens, GenerationConfig cfg) {
-        decodePrompt(promptTokens);
-        return tokenStream(cfg);
+        var recording = GenerationRecording.start(model.fileName, promptTokens.length);
+        try {
+            decodePrompt(promptTokens);
+        } catch (IllegalStateException e) {
+            recording.end(Ending.DECODE_FAILURE);
+            throw e;
+        }
+        return tokenStream(cfg, recording);
     }
 
     public void resetKvCache() {
@@ -146,28 +153,38 @@ public final class Context implements AutoCloseable {
         }
     }
 
-    private Stream<Token> tokenStream(GenerationConfig cfg) {
+    private Stream<Token> tokenStream(GenerationConfig cfg, GenerationRecording recording) {
         var sampler = Sampler.create(cfg, model.vocab);
         var state = new GenState(cfg.maxTokens(), cfg.stopSequences());
         var guard = new RepeatGuard(cfg.repeatLimit());
         return Stream
-                .generate(() -> nextToken(sampler, state, guard))
+                .generate(() -> recordedToken(sampler, state, guard, recording))
                 .takeWhile(t -> t != null)
+                .onClose(() -> recording.end(state.ending(Ending.CLOSED_EARLY)))
                 .onClose(sampler::close);
     }
 
-    private Token nextToken(Sampler sampler, GenState state, RepeatGuard guard) {
+    private Token recordedToken(Sampler sampler, GenState state, RepeatGuard guard, GenerationRecording recording) {
+        var entered = System.nanoTime();
+        var token = nextToken(sampler, state, guard, recording);
+        recording.stepped(entered, token != null);
+        if (token == null) recording.end(state.ending(Ending.TOKEN_BUDGET));
+        return token;
+    }
+
+    private Token nextToken(Sampler sampler, GenState state, RepeatGuard guard, GenerationRecording recording) {
         if (state.done()) return null;
         var id = sampler.sample(ctx, LAST_LOGITS_IDX);
+        recording.sampled();
         if (llama_vocab_is_eog(model.vocab, id)) {
-            state.stop();
+            state.stop(Ending.END_OF_GENERATION);
             return null;
         }
         if (guard.degenerate(id)) {
             Log.system("[warn] degenerate output: token " + id + " ("
                     + tokenizer.tokenToPiece(id, true) + ") repeated " + guard.run()
                     + " times — stopping after " + state.produced + " tokens");
-            state.stop();
+            state.stop(Ending.REPEATED_TOKEN);
             return null;
         }
         var piece = tokenizer.tokenToPiece(id, true);
@@ -183,7 +200,7 @@ public final class Context implements AutoCloseable {
         try (var arena = Arena.ofConfined()) {
             var tokSeg = arena.allocateFrom(ValueLayout.JAVA_INT, id);
             var batch = llama_batch_get_one(arena, tokSeg, 1);
-            if (llama_decode(ctx, batch) != 0) state.stop();
+            if (llama_decode(ctx, batch) != 0) state.stop(Ending.DECODE_FAILURE);
         }
     }
 
@@ -193,7 +210,7 @@ public final class Context implements AutoCloseable {
         private final int tailCap;
         private final StringBuilder tail;
         private int produced;
-        private boolean stopped;
+        private Ending ending;
 
         GenState(int max, List<String> stops) {
             this.max = max;
@@ -205,15 +222,19 @@ public final class Context implements AutoCloseable {
         }
 
         boolean done() {
-            return stopped || produced >= max;
+            return ending != null || produced >= max;
         }
 
         void advance() {
             produced++;
         }
 
-        void stop() {
-            stopped = true;
+        void stop(Ending ending) {
+            this.ending = ending;
+        }
+
+        Ending ending(Ending unstopped) {
+            return ending == null ? unstopped : ending;
         }
 
         void observe(String piece) {
@@ -225,7 +246,7 @@ public final class Context implements AutoCloseable {
             for (var s : stops) {
                 if (endsWith(tail, s)) {
                     Log.debug("[stop] matched " + s + " after " + produced + " tokens");
-                    stop();
+                    stop(Ending.STOP_SEQUENCE);
                     return;
                 }
             }

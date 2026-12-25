@@ -1,6 +1,8 @@
 import module java.base;
+import module jdk.jfr;
 
 import lm.conversion.boundary.Converter;
+import lm.conversion.entity.ConversionEvent;
 import lm.inspection.boundary.Inspector;
 
 // Conversion of a crafted Gemma 4 checkpoint: two layers, a ten-token byte-fallback BPE
@@ -9,6 +11,7 @@ void main() throws IOException {
     r1ConvertCheckpoint();
     r1Refusals();
     r2Tokenizer();
+    conversionIsRecorded();
     IO.println("[ok] Converter tests");
 }
 
@@ -188,4 +191,23 @@ static byte[] safetensors(Map<String, float[][]> tensors) {
     var file = ByteBuffer.allocate(8 + headerBytes.length + data.size()).order(ByteOrder.LITTLE_ENDIAN);
     file.putLong(headerBytes.length).put(headerBytes).put(data.toByteArray());
     return file.array();
+}
+
+void conversionIsRecorded() throws IOException {
+    var checkpoint = checkpoint("gemma-4-recorded", CONFIG, tensors());
+    var file = checkpoint.resolveSibling("recorded.jfr");
+    try (var recording = new Recording()) {
+        recording.start();
+        var conversion = Converter.convert(checkpoint, checkpoint.resolveSibling("recorded.gguf"), (done, total) -> {});
+        recording.stop();
+        recording.dump(file);
+        var events = RecordingFile.readAllEvents(file).stream()
+                .filter(e -> e.getEventType().getName().equals(ConversionEvent.NAME)).toList();
+        assert events.size() == 1 : "expected one conversion but recorded " + events;
+        var event = events.getFirst();
+        assert event.getString("checkpoint").equals(checkpoint.getFileName().toString())
+                && event.getString("architecture").equals(conversion.architecture())
+                && event.getInt("tensors") == conversion.tensors()
+                && event.getLong("tensorBytes") == conversion.bytes() : event;
+    }
 }

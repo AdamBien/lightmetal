@@ -8,6 +8,7 @@ import lm.configuration.entity.ContextParams;
 import lm.configuration.entity.GenerationConfig;
 import lm.configuration.entity.Token;
 import lm.generation.control.TokenAccumulator;
+import lm.generation.entity.ModelLoadEvent;
 import lm.generation.entity.Response;
 import lm.prompting.entity.Turn;
 import lm.prompting.entity.UserText;
@@ -36,11 +37,18 @@ public final class LightMetal implements AutoCloseable {
     }
 
     public static LightMetal load(Path gguf) {
+        var event = new ModelLoadEvent();
+        event.begin();
         var metadata = readMetadata(gguf);
         logMetadata(metadata);
         var model = new Model(gguf);
         var ctx = model.newContext(contextParams());
         Log.progressDone();
+        event.model = gguf.getFileName().toString();
+        event.architecture = metadata.architecture().orElse(null);
+        event.contextLength = ctx.contextLength();
+        event.batchSize = ctx.batchSize();
+        event.commit();
         return new LightMetal(model, ctx, metadata);
     }
 

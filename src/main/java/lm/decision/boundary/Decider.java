@@ -13,6 +13,7 @@ import lm.decision.control.Encoder;
 import lm.decision.control.JavaEncoder;
 import lm.decision.control.NativeEncoder;
 import lm.decision.control.Readout;
+import lm.decision.entity.DeciderLoadEvent;
 import lm.decision.entity.Decision;
 import lm.decision.entity.DecisionRequest;
 import lm.inspection.boundary.Inspector;
@@ -37,6 +38,8 @@ public final class Decider implements AutoCloseable {
     }
 
     public static Decider load(Path gguf) {
+        var event = new DeciderLoadEvent();
+        event.begin();
         if (!Files.isRegularFile(gguf)) {
             throw new IllegalStateException("decoder not found: " + gguf);
         }
@@ -53,7 +56,7 @@ public final class Decider implements AutoCloseable {
         Log.system("[decider] " + name + ": readout " + readout.codes() + "x" + readout.hiddenSize()
                 + ", temperature " + config.temperature() + ", soft-cap " + config.softcap() + ", encoder " + choice);
         var window = ZCfg.integer(CONTEXT_LENGTH, DEFAULT_CONTEXT_LENGTH);
-        return switch (choice) {
+        var decider = switch (choice) {
             case NATIVE -> {
                 // the v2 recipe attends without Gemma 4's sliding window on every layer
                 var model = new Model(gguf, Map.of(arch + ".attention.sliding_window", NO_SLIDING_WINDOW));
@@ -67,6 +70,11 @@ public final class Decider implements AutoCloseable {
             default -> throw new IllegalStateException(
                     ENCODER + " is '" + choice + "', expected " + NATIVE + " or " + JAVA);
         };
+        event.model = gguf.getFileName().toString();
+        event.encoder = choice;
+        event.contextLength = decider.engine().window();
+        event.commit();
+        return decider;
     }
 
     static Decider decider(String name, Encoder encoder, IntFunction<String> pieces, Readout readout, DecisionConfig config) {

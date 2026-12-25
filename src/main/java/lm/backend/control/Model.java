@@ -19,6 +19,7 @@ public final class Model implements AutoCloseable {
     private final Arena modelArena = Arena.ofShared();
     final MemorySegment handle;
     final MemorySegment vocab;
+    final String fileName;
 
     public Model(Path gguf) {
         this(gguf, Map.of());
@@ -28,6 +29,7 @@ public final class Model implements AutoCloseable {
     // kv overrides) — how a decider switches Gemma 4's sliding window off without a new file.
     public Model(Path gguf, Map<String, Long> integerOverrides) {
         ensureBackendInit();
+        this.fileName = gguf.getFileName().toString();
         var pathSeg = modelArena.allocateFrom(gguf.toAbsolutePath().toString());
         var params = llama_model_default_params(modelArena);
         llama_model_params.n_gpu_layers(params, -1);

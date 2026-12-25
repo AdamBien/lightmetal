@@ -7,6 +7,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 
 import lm.decision.boundary.Decider;
@@ -17,6 +18,7 @@ import lm.http.control.ConsoleHandler;
 import lm.http.control.HealthHandler;
 import lm.http.control.MessagesHandler;
 import lm.http.control.ModelsHandler;
+import lm.http.control.RequestRecorder;
 import lm.http.control.SystemOneHandler;
 import lm.logging.control.Log;
 
@@ -94,12 +96,12 @@ public final class HttpAPI implements AutoCloseable {
             });
             var systemOne = new SystemOneHandler(decider);
             var health = new HealthHandler(decider);
-            server.createContext("/v1/systemone", systemOne);
-            server.createContext("/invocations", systemOne);
-            server.createContext("/health", health);
-            server.createContext("/ping", health);
-            server.createContext("/", console);
-            server.setExecutor(executor);
+            register(server, "/v1/systemone", systemOne);
+            register(server, "/invocations", systemOne);
+            register(server, "/health", health);
+            register(server, "/ping", health);
+            register(server, "/", console);
+            server.setExecutor(RequestRecorder.noteArrival(executor));
             server.start();
             return new HttpAPI(server, executor);
         } catch (IOException e) {
@@ -116,18 +118,22 @@ public final class HttpAPI implements AutoCloseable {
                 return t;
             });
             var models = new ModelsHandler(lm);
-            server.createContext("/v1/messages", new MessagesHandler(lm));
-            server.createContext("/v1/chat/completions", new ChatCompletionsHandler(lm));
-            server.createContext("/v1/models", models);
+            register(server, "/v1/messages", new MessagesHandler(lm));
+            register(server, "/v1/chat/completions", new ChatCompletionsHandler(lm));
+            register(server, "/v1/models", models);
             // LM Studio-compatible clients (e.g. DevoxxGenie's LMStudio provider) fetch the
             // model list from /api/v1/models rather than the OpenAI-standard /v1/models.
-            server.createContext("/api/v1/models", models);
-            server.setExecutor(executor);
+            register(server, "/api/v1/models", models);
+            server.setExecutor(RequestRecorder.noteArrival(executor));
             server.start();
             return new HttpAPI(server, executor);
         } catch (IOException e) {
             throw new IllegalStateException("cannot start HTTP server on port " + port, e);
         }
+    }
+
+    static void register(HttpServer server, String path, HttpHandler handler) {
+        server.createContext(path, handler).getFilters().add(new RequestRecorder());
     }
 
     public int port() {

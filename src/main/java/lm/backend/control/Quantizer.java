@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.OptionalInt;
 import java.util.TreeSet;
 
+import lm.backend.entity.QuantizationEvent;
 import lm.backend.ffm.llama_h.llama_model_quantize_params;
 import lm.logging.control.Log;
 
@@ -45,6 +46,8 @@ public interface Quantizer {
     static void quantize(Path input, Path output, String type) {
         var fileType = fileType(type).orElseThrow(() -> new IllegalArgumentException(
                 "unknown quantization '" + type + "', supported: " + supportedTypes()));
+        var event = new QuantizationEvent();
+        event.begin();
         Model.ensureBackendInit();
         try (var arena = Arena.ofConfined()) {
             var params = llama_model_quantize_default_params(arena);
@@ -58,6 +61,11 @@ public interface Quantizer {
                 throw new IllegalStateException("failed to quantize " + input + " to " + type + " (status " + status + ")");
             }
         }
+        event.input = input.getFileName().toString();
+        event.type = type.toUpperCase(Locale.ROOT);
+        event.inputBytes = input.toFile().length();
+        event.outputBytes = output.toFile().length();
+        event.commit();
     }
 
     static OptionalInt fileType(String type) {

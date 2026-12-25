@@ -12,7 +12,8 @@ import lm.decision.control.DecisionProtocol;
 //        models/<decider>.gguf <checkpoint>/golden_vectors.jsonl 40
 //
 // The third argument is the number of requests, taken evenly from those that fit the limit of
-// STATE_TOKENS. Requests with images are left out, lightmetal decides on text only.
+// STATE_TOKENS. Requests with images are left out, lightmetal decides on text only, and so are
+// those with an empty state, which it refuses (R3.1) and the reference answers.
 static final int DEFAULT_REQUESTS = 40;
 static final int WARM_UP = 3;
 static final int STATE_TOKENS = 300;
@@ -57,6 +58,7 @@ List<JSONObject> vectors(Path file, int requests) throws IOException {
     try (var lines = Files.lines(file)) {
         var usable = lines.map(JSONObject::new)
                 .filter(vector -> vector.getJSONArray("images").isEmpty())
+                .filter(vector -> !DecisionProtocol.parse(vector.getJSONObject("request")).state().isBlank())
                 .filter(vector -> vector.getJSONArray("state_ids").length() <= STATE_TOKENS)
                 .toList();
         assert !usable.isEmpty() : "no usable vector in " + file;

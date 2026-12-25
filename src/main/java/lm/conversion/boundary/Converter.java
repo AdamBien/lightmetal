@@ -8,6 +8,7 @@ import lm.conversion.control.GGUFWriter;
 import lm.conversion.control.Gemma4;
 import lm.conversion.control.VocabularyReader;
 import lm.conversion.entity.Checkpoint;
+import lm.conversion.entity.ConversionEvent;
 import lm.conversion.entity.Metadata;
 import lm.conversion.entity.Tensor;
 
@@ -28,6 +29,8 @@ public interface Converter {
 
     // `written` receives the tensor bytes written so far and their total
     static Conversion convert(Path checkpointDir, Path gguf, BiConsumer<Long, Long> written) {
+        var event = new ConversionEvent();
+        event.begin();
         var architecture = architecture(checkpointDir);
         var checkpoint = CheckpointReader.read(checkpointDir.toAbsolutePath().normalize());
         var vocabulary = VocabularyReader.read(checkpoint.dir(), checkpoint.config());
@@ -40,6 +43,11 @@ public interface Converter {
         Gemma4.describe(vocabulary, metadata);
         var total = tensors.stream().mapToLong(Tensor::bytes).sum();
         GGUFWriter.write(gguf, metadata, tensors, done -> written.accept(done, total));
+        event.checkpoint = checkpoint.dir().getFileName().toString();
+        event.architecture = architecture;
+        event.tensors = tensors.size();
+        event.tensorBytes = total;
+        event.commit();
         return new Conversion(architecture, tensors.size(), total);
     }
 

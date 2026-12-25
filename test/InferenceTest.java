@@ -1,12 +1,13 @@
-import java.nio.file.Files;
+import module jdk.jfr;
 
+import lm.backend.entity.GenerationEvent;
 import lm.catalog.boundary.ModelCatalog;
 import lm.configuration.control.ZCfg;
 import lm.configuration.entity.GenerationConfig;
-import lm.configuration.entity.Token;
 import lm.generation.boundary.LightMetal;
+import lm.generation.entity.ModelLoadEvent;
 
-void main() {
+void main() throws IOException {
     ZCfg.load("lightmetal");
     var fileName = ZCfg.string("model");
     if (fileName == null) {
@@ -24,6 +25,8 @@ void main() {
     var count = new int[1];
     var firstId = new int[]{Integer.MIN_VALUE};
 
+    var recording = new Recording();
+    recording.start();
     try (var lm = LightMetal.load(modelPath);
          var stream = lm.generate("Say hi.", cfg)) {
         stream.forEach(t -> {
@@ -41,6 +44,34 @@ void main() {
     if (collected.toString().isEmpty())
         throw new AssertionError("expected non-empty detokenized output");
 
+    recorded(recording, modelPath.getFileName().toString(), cfg.maxTokens());
+
     IO.println("[ok] %d tokens, firstId=%d, text=%s"
             .formatted(count[0], firstId[0], collected.toString().replace("\n", "\\n")));
+}
+
+void recorded(Recording recording, String model, int maxTokens) throws IOException {
+    var file = Files.createTempFile("lightmetal", ".jfr");
+    try (recording) {
+        recording.stop();
+        recording.dump(file);
+        var load = only(file, ModelLoadEvent.NAME);
+        assert load.getString("model").equals(model) && load.getInt("contextLength") > 0 : load;
+        var generation = only(file, GenerationEvent.NAME);
+        assert generation.getString("model").equals(model) && generation.getInt("promptTokens") > 0 : generation;
+        // not compared with the stream's size: a chat template merges pieces while it looks for channel markers
+        var generated = generation.getInt("generatedTokens");
+        assert generated > 0 && generated <= maxTokens : generation;
+        assert generation.getString("ending").equals(generated == maxTokens ? "TOKEN_BUDGET" : "END_OF_GENERATION") : generation;
+        assert generation.getDuration("timeToFirstToken").plus(generation.getDuration("modelTime"))
+                .compareTo(generation.getDuration()) <= 0 : generation;
+    } finally {
+        Files.deleteIfExists(file);
+    }
+}
+
+RecordedEvent only(Path file, String name) throws IOException {
+    var found = RecordingFile.readAllEvents(file).stream().filter(e -> e.getEventType().getName().equals(name)).toList();
+    assert found.size() == 1 : "expected one " + name + " but recorded " + found;
+    return found.getFirst();
 }

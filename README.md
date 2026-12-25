@@ -409,6 +409,45 @@ flowchart TD
     Model --> Context
 ```
 
+### Flight Recorder events
+
+lightmetal emits JDK Flight Recorder events for the work that takes time. There is
+nothing to configure: start a recording and they are in it.
+
+```
+JDK_JAVA_OPTIONS="-XX:StartFlightRecording=filename=lightmetal.jfr" ./lmserve   # until exit
+jcmd <pid> JFR.start duration=60s filename=lightmetal.jfr                       # a running server
+```
+
+| Event | What it captures |
+|---|---|
+| `lm.http.Request` | One HTTP request: method, resource, status, and how long it waited behind other requests |
+| `lm.generation.ModelLoad` | Loading a generative model: architecture, context length, batch size |
+| `lm.backend.Generation` | One prompt and its tokens: prompt and generated tokens, time to first token, time in llama.cpp, and what ended it |
+| `lm.decision.DeciderLoad` | Loading a [decider](#strands-decider): encoder and context length |
+| `lm.decision.Decision` | One decision request: encoder, questions, input tokens |
+| `lm.decision.Pass` | One run through the decoder, for the state or for one question: tokens and tokens reused |
+| `lm.conversion.Conversion` | One checkpoint written as GGUF: architecture, tensors, size |
+| `lm.backend.Quantization` | One GGUF quantized: type, input and output size |
+
+Decode throughput is `(generatedTokens - 1) / modelTime`. `modelTime` leaves out what the
+reader does between two tokens, such as writing to a slow HTTP client; the event's duration
+includes it. Open the file in JDK Mission Control under the category `lightmetal`, or read it
+in the terminal:
+
+```
+jfr view lm.backend.Generation lightmetal.jfr
+jfr print --events 'lm.*' lightmetal.jfr
+```
+
+The events hold no prompts, states, questions or answers. The JDK's own events do record the
+command line, and with it a `-prompt` argument. Reduce a recording to lightmetal's events
+before you pass it on:
+
+```
+jfr scrub --include-events 'lm.*' lightmetal.jfr shareable.jfr
+```
+
 ### Regenerating FFM bindings
 
 The jextract output under `src/main/java/lm/backend/ffm/llama_h/` is committed,
